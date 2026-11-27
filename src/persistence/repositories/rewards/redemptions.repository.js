@@ -1,0 +1,40 @@
+import { getPool } from '../../postgres/pool.js';
+
+function executor(tx) {
+  return tx ?? getPool();
+}
+
+function toRedemption(row) {
+  return {
+    id: Number(row.id),
+    userId: Number(row.user_id),
+    rewardId: row.reward_id,
+    rewardName: row.reward_name,
+    pricePaid: Number(row.price_paid),
+    idempotencyKey: row.idempotency_key,
+    createdAt: row.created_at,
+  };
+}
+
+export const redemptionsRepository = {
+  async findByIdempotencyKey(userId, idempotencyKey, tx) {
+    const rows = await executor(tx).unsafe(
+      `SELECT id, user_id, reward_id, reward_name, price_paid, idempotency_key, created_at
+         FROM public.redemptions
+        WHERE user_id = $1 AND idempotency_key = $2`,
+      [userId, idempotencyKey],
+    );
+    return rows[0] ? toRedemption(rows[0]) : null;
+  },
+
+  async create({ userId, reward, pricePaid, idempotencyKey }, tx) {
+    const rows = await executor(tx).unsafe(
+      `INSERT INTO public.redemptions
+         (user_id, reward_id, reward_name, price_paid, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, user_id, reward_id, reward_name, price_paid, idempotency_key, created_at`,
+      [userId, reward.id, reward.nome, pricePaid, idempotencyKey],
+    );
+    return toRedemption(rows[0]);
+  },
+};

@@ -34,6 +34,17 @@ export const goldLedgerRepository = {
     return rows[0] ?? null;
   },
 
+  async createDebit({ userId, amount, sourceEventId, description }, tx) {
+    const rows = await executor(tx).unsafe(
+      `INSERT INTO public.gold_ledger (user_id, type, amount, source_event_id, description)
+       VALUES ($1, 'DEBIT', $2, $3, $4)
+       ON CONFLICT (source_event_id) DO NOTHING
+       RETURNING id, user_id, type, amount, source_event_id, description, created_at`,
+      [userId, amount, sourceEventId, description],
+    );
+    return rows[0] ?? null;
+  },
+
   async findByUserId(userId, limit = 50) {
     return executor().unsafe(
       `SELECT id, user_id, type, amount, source_event_id, description, created_at
