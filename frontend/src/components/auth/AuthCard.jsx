@@ -1,9 +1,22 @@
+<<<<<<< HEAD:frontend/src/main.jsx
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../style.css';
 import { apiFetch } from './api.js';
+=======
+'use client';
 
-function AuthCard({ registering }) {
+// Migrado de frontend/src/main.jsx (Vite) sem mudança visual nem de comportamento.
+// Mudanças: rotas novas (/login, /register), login redireciona para "/" (Início)
+// e as chamadas HTTP passaram para services/auth.js.
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { login, register } from '@/services/auth';
+>>>>>>> 56e0b8c39cc2bb320fa0ef8d4d4a15d110de19b6:frontend/src/components/auth/AuthCard.jsx
+
+export default function AuthCard({ registering }) {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,17 +43,26 @@ function AuthCard({ registering }) {
 
     setSubmitting(true);
     try {
+<<<<<<< HEAD:frontend/src/main.jsx
       await apiFetch(registering ? '/auth/register' : '/auth/login', {
         method: 'POST',
         body: registering ? { nome: name, email, senha: password } : { email, senha: password },
       });
 
+=======
+>>>>>>> 56e0b8c39cc2bb320fa0ef8d4d4a15d110de19b6:frontend/src/components/auth/AuthCard.jsx
       if (registering) {
+        await register({ name, email, password });
         setSuccess('Conta criada com sucesso! Redirecionando...');
-        window.setTimeout(() => { window.location.href = 'index.html'; }, 2000);
+        window.setTimeout(() => { router.push('/login'); }, 2000);
       } else {
+<<<<<<< HEAD:frontend/src/main.jsx
         // A sessão foi gravada pelo servidor em cookie HttpOnly; nada é guardado no localStorage.
         window.location.href = 'dashboard.html';
+=======
+        await login({ email, password });
+        router.push('/');
+>>>>>>> 56e0b8c39cc2bb320fa0ef8d4d4a15d110de19b6:frontend/src/components/auth/AuthCard.jsx
       }
     } catch (submitError) {
       setError(submitError.message || 'Erro ao conectar com o servidor.');
@@ -82,12 +104,9 @@ function AuthCard({ registering }) {
         </form>
         <p className="footer-link">
           {registering ? 'Já tem uma conta? ' : 'Ainda não tem uma conta? '}
-          <a href={registering ? 'index.html' : 'register.html'}>{registering ? 'Faça login' : 'Cadastre-se'}</a>
+          <Link href={registering ? '/login' : '/register'}>{registering ? 'Faça login' : 'Cadastre-se'}</Link>
         </p>
       </section>
     </main>
   );
 }
-
-const registering = window.location.pathname.endsWith('/register.html') || window.location.pathname.endsWith('/register');
-createRoot(document.getElementById('root')).render(<React.StrictMode><AuthCard registering={registering} /></React.StrictMode>);

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 node_modules/
 .env
 .env.local
@@ -7,3 +8,14 @@ coverage/
 *.log
 .local-pg/
 .tools/
+=======
+AGENTS.md
+frontend/.next/
+frontend/out/
+node_modules/
+
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+>>>>>>> 56e0b8c39cc2bb320fa0ef8d4d4a15d110de19b6
