@@ -36,7 +36,11 @@ export function createRedemptionService({
           if (previous.rewardId !== rewardId) {
             throw new ConflictError('IDEMPOTENCY_KEY_REUSED', REDEMPTION_MESSAGES.IDEMPOTENCY_KEY_REUSED);
           }
-          return { ...previous, idempotent: true };
+          return {
+            ...previous,
+            balance: await goldLedgerRepository.findBalanceByUserId(userId, tx),
+            idempotent: true,
+          };
         }
 
         const reward = await rewardsRepository.lockRewardForRedemption(rewardId, tx);

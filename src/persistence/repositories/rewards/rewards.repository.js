@@ -1,7 +1,7 @@
-import { pool } from '../../postgres/pool.js';
+import { getPool } from '../../postgres/pool.js';
 
 const COLUNAS = `id, codigo, nome, descricao, custo_gold, categoria,
-                 tipo_beneficio, limite_semanal, ativa`;
+                 tipo_beneficio, limite_semanal, ativa, estoque`;
 
 // Converte uma linha do banco (snake_case) para o formato do código (camelCase).
 function toReward(row) {
@@ -15,6 +15,7 @@ function toReward(row) {
     tipoBeneficio: row.tipo_beneficio,
     limiteSemanal: row.limite_semanal, // null = sem limite
     ativa: row.ativa,
+    estoque: Number(row.estoque),
   };
 }
 
@@ -23,10 +24,9 @@ function toReward(row) {
  * Usada pela tela (via RewardService).
  */
 export async function findActiveRewards() {
-  const { rows } = await pool.query(
-    `SELECT ${COLUNAS} FROM rewards WHERE ativa = true ORDER BY codigo`,
-  );
-  return rows.map(toReward);
+  return getPool().unsafe(
+    `SELECT ${COLUNAS} FROM public.rewards WHERE ativa = true ORDER BY codigo`,
+  ).then((rows) => rows.map(toReward));
 }
 
 /**
@@ -36,7 +36,7 @@ export async function findActiveRewards() {
  * @param tx     Client da transação aberta pelo seed
  */
 export async function upsertReward(reward, tx) {
-  await tx.query(
+  await tx.unsafe(
     `INSERT INTO rewards
        (codigo, nome, descricao, custo_gold, categoria,
         tipo_beneficio, limite_semanal, ativa)
@@ -69,12 +69,12 @@ export async function upsertReward(reward, tx) {
  * @returns quantidade de recompensas inativadas
  */
 export async function deactivateMissing(codigos, tx) {
-  const { rowCount } = await tx.query(
+  const rows = await tx.unsafe(
     `UPDATE rewards
         SET ativa = false
       WHERE ativa = true
         AND codigo <> ALL($1::text[])`,
     [codigos],
   );
-  return rowCount;
+  return rows.count;
 }

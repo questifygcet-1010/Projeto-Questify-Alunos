@@ -8,6 +8,7 @@ const walletHttp = require('../api/_lib/wallet.http');
 const questsHttp = require('../api/_lib/quests-http');
 const redemptionValidationHttp = require('../api/_lib/redemption-validation.http');
 const redemptionHttp = require('../api/_lib/redemption.http');
+const rewardsHttp = require('../api/_lib/rewards.http');
 
 const backendRoot = __dirname;
 const frontendRoot = resolve(backendRoot, '..', 'frontend', 'out');
@@ -160,6 +161,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/v1/guild-categories') return guildsHttp.categories(req, res);
   if (url.pathname === '/api/v1/wallet') return walletHttp.wallet(req, res);
   if (url.pathname === '/api/v1/wallet/movements') return walletHttp.movements(req, res);
+  if (url.pathname === '/api/v1/rewards') return rewardsHttp.list(req, res);
   if (url.pathname === '/api/v1/quests') return questsHttp.quests(req, res);
   if (url.pathname === '/api/v1/quest-categories') return questsHttp.categories(req, res);
   const rewardValidationMatch = /^\/api\/v1\/rewards\/([^/]+)\/validate$/.exec(url.pathname);

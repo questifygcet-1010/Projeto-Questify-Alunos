@@ -148,7 +148,7 @@ test('retorna o resgate anterior sem debitar ou baixar estoque novamente', async
 
   const result = await service.redeemReward(12, REWARD_ID, 'request-key-0001');
 
-  assert.deepEqual(result, { ...previous, idempotent: true });
+  assert.deepEqual(result, { ...previous, balance: 150, idempotent: true });
   assert.equal(calls.some(([name]) => name === 'lockRewardForRedemption'), false);
   assert.equal(calls.some(([name]) => name === 'decrementStock'), false);
   assert.equal(calls.some(([name]) => name === 'createDebit'), false);
