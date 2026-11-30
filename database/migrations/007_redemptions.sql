@@ -11,3 +11,7 @@ CREATE TABLE IF NOT EXISTS public.redemptions (
 
 CREATE INDEX IF NOT EXISTS redemptions_user_created_idx
   ON public.redemptions (user_id, created_at DESC, id DESC);
+
+ALTER TABLE public.redemptions ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.redemptions FROM anon, authenticated;

@@ -9,6 +9,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env backend/server.js",
     "dev": "next dev frontend",
+    "seed:rewards": "node --env-file-if-exists=.env scripts/seed-rewards.js",
+    "seed:demo-gold": "node --env-file-if-exists=.env scripts/seed-demo-gold.js",
     "test": "node --test",
     "build": "next build frontend",
     "vercel-build": "npm run build && node --check api/health.js && node --check api/auth/login.js && node --check api/auth/register.js && node --check api/_lib/auth-handler.js && node --check api/_lib/guilds-http.js && node --check api/v1/guilds.js && node --check api/v1/guild-categories.js && node --check api/_lib/quests-http.js && node --check api/v1/quests.js && node --check api/v1/quest-categories.js && node --check api/_lib/redemption-validation.http.js && node --check \"api/v1/rewards/[id]/validate.js\" && node --check api/_lib/redemption.http.js && node --check \"api/v1/rewards/[id]/redeem.js\"",

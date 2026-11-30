@@ -23,13 +23,13 @@ As três histórias utilizam componentes compartilhados:
 
 As consultas de XP e Gold são realizadas pelo mesmo serviço de aplicação, que utiliza repositórios separados para cada tipo de registro.
 
-O histórico de resgates está relacionado ao histórico de Gold, pois cada resgate representa uma movimentação de débito. Entretanto, para apresentar informações completas sobre a recompensa adquirida e o valor efetivamente pago, será necessária a integração com os registros persistentes de resgate.
+Na Loja, a aba **Histórico** consulta `/api/v1/wallet/movements` e exibe os créditos e débitos persistidos em `gold_ledger`. Cada resgate grava também o snapshot da recompensa e do preço pago em `redemptions`, na mesma transação do débito e da baixa de estoque.
 
 Por utilizarem componentes compartilhados, não é necessário duplicar o serviço de aplicação ou os arquivos de consulta para cada história.
 
 ## Limitações da implementação atual
 
-A implementação existente utiliza dados simulados em memória, sendo adequada para validar inicialmente a organização do código, a consulta dos registros e a ordenação cronológica.
+O histórico exibido na Loja é o extrato de Gold; a consulta detalhada do snapshot de resgates a partir da tabela `redemptions` permanece separada. A implementação existente do histórico de atividades utiliza dados simulados em memória.
 
 Ainda são necessárias as seguintes integrações:
 

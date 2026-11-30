@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   getRewardCatalog,
   getWalletBalance,
+  getWalletMovements,
   redeemReward,
   validateRewardRedemption,
 } from '@/services/rewards';
@@ -21,48 +22,17 @@ const CATEGORY_LABELS = Object.fromEntries(
   CATEGORIES.filter(({ id }) => id !== 'TODAS').map(({ id, label }) => [id, label]),
 );
 
-const DEMO_INITIAL_BALANCE = 600;
-const DEMO_REWARDS = [
-  {
-    id: 'demo-xp-dobro',
-    nome: 'XP em dobro (24 h)',
-    descricao: 'Dobra o XP ganho ao concluir quests durante 24 horas.',
-    custoGold: 150,
-    categoria: 'IMPULSOS',
-    limiteSemanal: 2,
-    estoque: 8,
-  },
-  {
-    id: 'demo-protecao-sequencia',
-    nome: 'Proteção de sequência',
-    descricao: 'Mantenha sua sequência mesmo se tirar um dia de descanso.',
-    custoGold: 150,
-    categoria: 'PROTECAO_SEQUENCIA',
-    limiteSemanal: 3,
-    estoque: 5,
-  },
-  {
-    id: 'demo-recuperar-sequencia',
-    nome: 'Recuperar sequência',
-    descricao: 'Recupere uma sequência perdida e continue avançando.',
-    custoGold: 300,
-    categoria: 'PROTECAO_SEQUENCIA',
-    limiteSemanal: 2,
-    estoque: 3,
-  },
-  {
-    id: 'demo-prorrogacao-prazo',
-    nome: 'Prorrogação de prazo (24 h)',
-    descricao: 'Ganhe mais 24 horas para concluir uma quest aberta.',
-    custoGold: 100,
-    categoria: 'PRAZOS',
-    limiteSemanal: 2,
-    estoque: 10,
-  },
-];
-
 function formatGold(value) {
   return new Intl.NumberFormat('pt-BR').format(value);
+}
+
+function formatMovementDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Data indisponível';
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
 }
 
 function getErrorMessage(error) {
@@ -99,9 +69,6 @@ function RewardCard({ reward, balance, balanceReady, busy, onRedeem }) {
     <article className={styles.card}>
       <div className={styles.cardTop}>
         <span className={styles.category}>{CATEGORY_LABELS[reward.categoria] || 'Recompensa'}</span>
-        <span className={`${styles.stock} ${unavailable ? styles.stockEmpty : ''}`}>
-          {unavailable ? 'Esgotado' : `${reward.estoque} disponíveis`}
-        </span>
       </div>
       <div className={styles.rewardIcon}><SparkleIcon /></div>
       <h3 className={styles.rewardName}>{reward.nome}</h3>
@@ -170,15 +137,13 @@ function ConfirmationDialog({ selection, submitting, onClose, onConfirm }) {
         <h2 id="redemption-title">{isComplete ? 'Recompensa resgatada!' : selection.reward.nome}</h2>
         <p id="redemption-description" className={styles.dialogDescription}>
           {isComplete
-            ? selection.demo
-              ? 'Este foi um resgate de demonstração. Nenhum Gold ou estoque real foi alterado.'
-              : 'O custo foi debitado do seu saldo. Sua recompensa já está registrada.'
+            ? 'O custo foi debitado do seu saldo. Sua recompensa já está registrada.'
             : selection.reward.descricao}
         </p>
         <div className={styles.receipt}>
           <div><span>Custo</span><strong><GoldIcon className={styles.goldIcon} /> {formatGold(selection.reward.custoGold)} Gold</strong></div>
           <div><span>Saldo após o resgate</span><strong>{isComplete ? `${formatGold(selection.result.balance)} Gold` : `${formatGold(selection.validation.balance - selection.reward.custoGold)} Gold`}</strong></div>
-          {isComplete && selection.result.id && !selection.demo && <div><span>Resgate</span><strong>#{selection.result.id}</strong></div>}
+          {isComplete && selection.result.id && <div><span>Resgate</span><strong>#{selection.result.id}</strong></div>}
         </div>
         {selection.error && <p className={styles.dialogError} role="alert">{selection.error}</p>}
         {isComplete ? (
@@ -193,9 +158,7 @@ function ConfirmationDialog({ selection, submitting, onClose, onConfirm }) {
         )}
         {!isComplete && (
           <p className={styles.idempotencyNote}>
-            {selection.demo
-              ? 'Demonstração: a confirmação altera apenas os valores desta tela.'
-              : 'O saldo e o estoque serão atualizados juntos após a confirmação.'}
+            O saldo e o estoque serão atualizados juntos após a confirmação.
           </p>
         )}
       </section>
@@ -210,8 +173,10 @@ export default function RewardStore() {
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
   const [balanceError, setBalanceError] = useState('');
-  const [catalogDemo, setCatalogDemo] = useState(false);
-  const [balanceDemo, setBalanceDemo] = useState(false);
+  const [movements, setMovements] = useState([]);
+  const [movementsLoading, setMovementsLoading] = useState(true);
+  const [movementsError, setMovementsError] = useState('');
+  const [activeTab, setActiveTab] = useState('catalog');
   const [category, setCategory] = useState('TODAS');
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
@@ -221,28 +186,41 @@ export default function RewardStore() {
   const loadStore = useCallback(async () => {
     setCatalogLoading(true);
     setBalanceLoading(true);
+    setMovementsLoading(true);
     setCatalogError('');
     setBalanceError('');
+    setMovementsError('');
 
-    const [catalogResult, balanceResult] = await Promise.allSettled([
+    const [catalogResult, balanceResult, movementsResult] = await Promise.allSettled([
       getRewardCatalog(),
       getWalletBalance(),
+      getWalletMovements(),
     ]);
 
-    if (catalogResult.status === 'fulfilled' && balanceResult.status === 'fulfilled') {
+    if (catalogResult.status === 'fulfilled') {
       setRewards(catalogResult.value);
-      setBalance(balanceResult.value);
-      setCatalogDemo(false);
-      setBalanceDemo(false);
     } else {
-      setRewards(DEMO_REWARDS.map((reward) => ({ ...reward })));
-      setCatalogDemo(true);
-      setBalance(DEMO_INITIAL_BALANCE);
-      setBalanceDemo(true);
+      setRewards([]);
+      setCatalogError(getErrorMessage(catalogResult.reason));
+    }
+
+    if (balanceResult.status === 'fulfilled') {
+      setBalance(balanceResult.value);
+    } else {
+      setBalance(null);
+      setBalanceError(getErrorMessage(balanceResult.reason));
+    }
+
+    if (movementsResult.status === 'fulfilled') {
+      setMovements(movementsResult.value);
+    } else {
+      setMovements([]);
+      setMovementsError(getErrorMessage(movementsResult.reason));
     }
 
     setCatalogLoading(false);
     setBalanceLoading(false);
+    setMovementsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -257,7 +235,18 @@ export default function RewardStore() {
       || reward.descricao.toLocaleLowerCase('pt-BR').includes(query);
     return matchesCategory && matchesSearch;
   }), [category, rewards, search]);
-  const demoMode = catalogDemo || balanceDemo;
+  const loadMovements = useCallback(async () => {
+    setMovementsLoading(true);
+    setMovementsError('');
+    try {
+      setMovements(await getWalletMovements());
+    } catch (error) {
+      setMovements([]);
+      setMovementsError(getErrorMessage(error));
+    } finally {
+      setMovementsLoading(false);
+    }
+  }, []);
 
   const closeDialog = useCallback(() => {
     if (!submitting) setSelection(null);
@@ -266,19 +255,6 @@ export default function RewardStore() {
   async function beginRedemption(reward) {
     setNotice('');
     setSubmitting(true);
-    if (demoMode) {
-      setSelection({
-        reward,
-        validation: { balance },
-        idempotencyKey: '',
-        stage: 'confirm',
-        error: '',
-        demo: true,
-      });
-      setSubmitting(false);
-      return;
-    }
-
     try {
       const validation = await validateRewardRedemption(reward.id);
       setSelection({
@@ -300,23 +276,6 @@ export default function RewardStore() {
     if (!selection || submitting) return;
     setSubmitting(true);
     setSelection((current) => ({ ...current, error: '' }));
-    if (selection.demo) {
-      const newBalance = balance - selection.reward.custoGold;
-      const rewardId = selection.reward.id;
-      setBalance(newBalance);
-      setRewards((current) => current.map((reward) => (
-        reward.id === rewardId ? { ...reward, estoque: Math.max(0, reward.estoque - 1) } : reward
-      )));
-      setSelection((current) => ({
-        ...current,
-        result: { balance: newBalance },
-        stage: 'complete',
-      }));
-      setNotice(`${selection.reward.nome} resgatada na demonstração.`);
-      setSubmitting(false);
-      return;
-    }
-
     try {
       const result = await redeemReward(selection.reward.id, selection.idempotencyKey);
       setBalance(result.balance);
@@ -327,6 +286,7 @@ export default function RewardStore() {
       } else {
         loadStore();
       }
+      await loadMovements();
       setSelection((current) => ({ ...current, result, stage: 'complete' }));
       setNotice(`${selection.reward.nome} resgatada com sucesso.`);
     } catch (error) {
@@ -335,16 +295,6 @@ export default function RewardStore() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function startDemo() {
-    setRewards(DEMO_REWARDS.map((reward) => ({ ...reward })));
-    setBalance(DEMO_INITIAL_BALANCE);
-    setCatalogDemo(true);
-    setBalanceDemo(true);
-    setCatalogError('');
-    setBalanceError('');
-    setNotice('Demonstração iniciada. Você tem 600 Gold para testar.');
   }
 
   return (
@@ -367,26 +317,6 @@ export default function RewardStore() {
         </aside>
       </header>
 
-      {demoMode && (
-        <aside className={styles.demoBanner} role="status">
-          <span>
-            <strong>Modo demonstração</strong>
-            <span> Recompensas e Gold de exemplo. Resgates não alteram sua conta nem o banco.</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              startDemo();
-            }}
-          >
-            Reiniciar demo
-          </button>
-          <button type="button" onClick={loadStore}>
-            Tentar conexão real
-          </button>
-        </aside>
-      )}
-
       {balanceError && (
         <div className={styles.inlineError} role="alert">
           <span>{balanceError}</span>
@@ -395,6 +325,26 @@ export default function RewardStore() {
       )}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
 
+      <nav className={styles.storeTabs} aria-label="Seções da loja">
+        <button
+          type="button"
+          className={`${styles.storeTab} ${activeTab === 'catalog' ? styles.storeTabActive : ''}`}
+          aria-pressed={activeTab === 'catalog'}
+          onClick={() => setActiveTab('catalog')}
+        >
+          Loja
+        </button>
+        <button
+          type="button"
+          className={`${styles.storeTab} ${activeTab === 'history' ? styles.storeTabActive : ''}`}
+          aria-pressed={activeTab === 'history'}
+          onClick={() => setActiveTab('history')}
+        >
+          Histórico
+        </button>
+      </nav>
+
+      {activeTab === 'catalog' ? (
       <section className={styles.catalog} aria-labelledby="catalog-title">
         <div className={styles.catalogHeading}>
           <div>
@@ -452,12 +402,50 @@ export default function RewardStore() {
             <h3>{rewards.length ? 'Nenhuma recompensa encontrada' : 'A loja está sendo preparada'}</h3>
             <p>{rewards.length ? 'Tente outra busca ou categoria.' : 'As recompensas aparecerão aqui assim que o catálogo for publicado.'}</p>
             {rewards.length > 0 && <button type="button" className={styles.secondaryButton} onClick={() => { setSearch(''); setCategory('TODAS'); }}>Limpar filtros</button>}
-            {!rewards.length && !demoMode && (
-              <button type="button" className={styles.primaryButton} onClick={startDemo}>Experimentar demonstração</button>
-            )}
           </div>
         )}
       </section>
+      ) : (
+        <section className={styles.history} aria-labelledby="history-title">
+          <div className={styles.historyHeading}>
+            <div>
+              <h2 id="history-title">Histórico de Gold</h2>
+              <p>Créditos e débitos registrados na sua carteira.</p>
+            </div>
+            <button type="button" className={styles.secondaryButton} onClick={loadMovements} disabled={movementsLoading}>
+              {movementsLoading ? 'Atualizando…' : 'Atualizar'}
+            </button>
+          </div>
+          {movementsLoading ? (
+            <p className={styles.historyMessage} aria-live="polite">Carregando movimentações…</p>
+          ) : movementsError ? (
+            <div className={styles.historyMessage} role="alert">
+              <p>{movementsError}</p>
+              <button type="button" className={styles.secondaryButton} onClick={loadMovements}>Tentar novamente</button>
+            </div>
+          ) : movements.length ? (
+            <ol className={styles.movementList}>
+              {movements.map((movement) => {
+                const isDebit = movement.type === 'DEBIT';
+                return (
+                  <li className={styles.movement} key={movement.id}>
+                    <div className={styles.movementDetails}>
+                      <strong>{isDebit ? 'Débito' : 'Crédito'}</strong>
+                      <span>{movement.description}</span>
+                      <time dateTime={movement.createdAt}>{formatMovementDate(movement.createdAt)}</time>
+                    </div>
+                    <strong className={isDebit ? styles.debitAmount : styles.creditAmount}>
+                      {isDebit ? '-' : '+'}{formatGold(movement.amount)} Gold
+                    </strong>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className={styles.historyMessage}>Nenhuma movimentação registrada ainda.</p>
+          )}
+        </section>
+      )}
 
       {selection && (
         <ConfirmationDialog

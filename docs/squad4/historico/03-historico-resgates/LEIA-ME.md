@@ -4,15 +4,17 @@
 
 **Arquivos que atendem esta história:**
 
-- `src/persistence/repositories/activity-history/gold-history.repository.js` — contém registros simulados de débitos de Gold associados a resgates de recompensas.
-- `src/business/application/activity-history/activity-history.service.js` — método `getActivityHistory`, responsável por disponibilizar o histórico de Gold e ordenar os registros cronologicamente.
-- `tests/unit/activity-history/activity-history.service.test.js` — verifica o retorno e a ordenação dos registros do histórico.
+- `frontend/src/components/rewards/RewardStore.jsx` — apresenta as abas Loja e Histórico e atualiza o extrato após um resgate.
+- `frontend/src/services/rewards.js` — consulta `/api/v1/wallet/movements`.
+- `src/persistence/repositories/rewards/gold-ledger.repository.js` — retorna os lançamentos persistidos do usuário, incluindo os débitos de resgate.
+- `src/persistence/repositories/rewards/redemptions.repository.js` — persiste o snapshot da recompensa e do preço pago.
+- `src/business/application/rewards/redemption.service.js` — grava o resgate, o débito e a baixa de estoque na mesma transação.
 
 **Regras consideradas:**
 
 - Cada estudante deve consultar somente seus próprios resgates.
-- Os resgates devem ser identificados como débitos de Gold.
-- O histórico deve preservar a recompensa resgatada, o valor efetivamente pago e a data da operação.
+- Os resgates aparecem no extrato como débitos de Gold com descrição, valor e data.
+- O snapshot do nome da recompensa e do preço pago é persistido em `redemptions`.
 - O valor histórico do resgate não deve ser alterado caso o preço atual da recompensa seja modificado.
 
-**Limitação atual:** o código possui apenas um exemplo simulado de débito referente a resgate. Ainda não existe integração com o serviço de resgate ou persistência específica dos dados da recompensa adquirida. A implementação definitiva deverá recuperar essas informações do registro persistente da operação.
+**Observação:** a aba da Loja exibe o extrato de Gold. A consulta de um recibo detalhado diretamente da tabela `redemptions` não faz parte dessa aba.

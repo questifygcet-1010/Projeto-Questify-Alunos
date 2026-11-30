@@ -12,7 +12,7 @@ import {
   deactivateMissing,
 } from '../src/persistence/repositories/rewards/rewards.repository.js';
 import { withTransaction } from '../src/persistence/postgres/transaction.js';
-import { pool } from '../src/persistence/postgres/pool.js';
+import { getPool } from '../src/persistence/postgres/pool.js';
 
 // Travas antes de tocar no banco.
 function checkCatalog() {
@@ -52,9 +52,16 @@ async function main() {
   );
 }
 
-main()
-  .catch((err) => {
-    console.error(`Falha no seed:rewards: ${err.message}`);
-    process.exitCode = 1;
-  })
-  .finally(() => pool.end());
+async function run() {
+  const pool = getPool();
+  try {
+    await main();
+  } finally {
+    await pool.end();
+  }
+}
+
+run().catch((err) => {
+  console.error(`Falha no seed:rewards: ${err.message}`);
+  process.exitCode = 1;
+});

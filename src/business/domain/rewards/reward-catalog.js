@@ -14,6 +14,7 @@ const CUSTO_PRORROGACAO_PRAZO = 100;
  * @property {string} categoria       
  * @property {string} tipoBeneficio   
  * @property {number|null|undefined} limiteSemanal  null = sem limite
+ * @property {number} estoque  Quantidade inicial usada somente na criação do item
  */
 
 /** @type {Reward[]} */
@@ -26,6 +27,7 @@ export const REWARD_CATALOG = Object.freeze([
     categoria: Categoria.IMPULSOS,
     tipoBeneficio: TipoBeneficio.XP_DOBRO,
     limiteSemanal: 2,
+    estoque: 8,
   },
   {
     codigo: 'protecao-sequencia',
@@ -35,6 +37,7 @@ export const REWARD_CATALOG = Object.freeze([
     categoria: Categoria.PROTECAO_SEQUENCIA,
     tipoBeneficio: TipoBeneficio.PROTECAO_SEQUENCIA,
     limiteSemanal: 3,
+    estoque: 5,
   },
   {
     codigo: 'recuperar-sequencia',
@@ -44,6 +47,7 @@ export const REWARD_CATALOG = Object.freeze([
     categoria: Categoria.PROTECAO_SEQUENCIA,
     tipoBeneficio: TipoBeneficio.RECUPERAR_SEQUENCIA,
     limiteSemanal: 2,
+    estoque: 3,
   },
   {
     codigo: 'prorrogacao-prazo-24h',
@@ -53,5 +57,6 @@ export const REWARD_CATALOG = Object.freeze([
     categoria: Categoria.PRAZOS,
     tipoBeneficio: TipoBeneficio.PRORROGACAO_PRAZO,
     limiteSemanal: 2,
+    estoque: 10,
   },
 ]);

@@ -47,7 +47,8 @@ export const goldLedgerRepository = {
 
   async findByUserId(userId, limit = 50) {
     return executor().unsafe(
-      `SELECT id, user_id, type, amount, source_event_id, description, created_at
+      `SELECT id, type, amount, source_event_id AS "sourceEventId",
+              description, created_at AS "createdAt"
          FROM public.gold_ledger WHERE user_id = $1
         ORDER BY created_at DESC, id DESC LIMIT $2`,
       [userId, limit],

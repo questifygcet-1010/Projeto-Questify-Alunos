@@ -14,5 +14,6 @@ export async function listCatalog() {
     categoria: r.categoria,
     tipoBeneficio: r.tipoBeneficio,
     limiteSemanal: r.limiteSemanal,
+    estoque: r.estoque,
   }));
 }

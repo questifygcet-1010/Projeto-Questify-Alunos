@@ -39,8 +39,8 @@ export async function upsertReward(reward, tx) {
   await tx.unsafe(
     `INSERT INTO rewards
        (codigo, nome, descricao, custo_gold, categoria,
-        tipo_beneficio, limite_semanal, ativa)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+        tipo_beneficio, limite_semanal, ativa, estoque)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8)
      ON CONFLICT (codigo) DO UPDATE SET
        nome           = EXCLUDED.nome,
        descricao      = EXCLUDED.descricao,
@@ -57,6 +57,7 @@ export async function upsertReward(reward, tx) {
       reward.categoria,
       reward.tipoBeneficio,
       reward.limiteSemanal,
+      reward.estoque,
     ],
   );
 }

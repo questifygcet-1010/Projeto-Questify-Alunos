@@ -21,3 +21,8 @@ export async function getWalletBalance() {
   const data = await apiGet('/api/v1/wallet');
   return data.balance;
 }
+
+export async function getWalletMovements() {
+  const data = await apiGet('/api/v1/wallet/movements?limit=100');
+  return data.movements;
+}
