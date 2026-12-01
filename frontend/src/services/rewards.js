@@ -28,6 +28,6 @@ export async function getWalletMovements() {
 }
 
 export async function getPurchasesHistory() {
-  const data = await apiGet('/api/v1/purchases-history');
+  const data = await apiGet('/api/v1/activity-history');
   return data.purchases;
 }

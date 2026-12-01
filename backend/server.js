@@ -5,7 +5,7 @@ const { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } = require('node:c
 const getDatabase = require('../api/_lib/db');
 const guildsHttp = require('../api/_lib/guilds-http');
 const walletHttp = require('../api/_lib/wallet.http');
-const purchasesHistoryHttp = require('../api/_lib/purchases-history.http');
+const activityHistoryHttp = require('../api/_lib/activity-history.http');
 const questsHttp = require('../api/_lib/quests-http');
 const redemptionValidationHttp = require('../api/_lib/redemption-validation.http');
 const redemptionHttp = require('../api/_lib/redemption.http');
@@ -162,7 +162,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/v1/guild-categories') return guildsHttp.categories(req, res);
   if (url.pathname === '/api/v1/wallet') return walletHttp.wallet(req, res);
   if (url.pathname === '/api/v1/wallet/movements') return walletHttp.movements(req, res);
-  if (url.pathname === '/api/v1/purchases-history') return purchasesHistoryHttp.purchasesHistory(req, res);
+  if (url.pathname === '/api/v1/activity-history') return activityHistoryHttp.activityHistory(req, res);
   if (url.pathname === '/api/v1/rewards') return rewardsHttp.list(req, res);
   if (url.pathname === '/api/v1/quests') return questsHttp.quests(req, res);
   if (url.pathname === '/api/v1/quest-categories') return questsHttp.categories(req, res);
