@@ -9,7 +9,7 @@ const reward = {
   nome: 'Prazo extra',
   custoGold: 100,
   ativa: true,
-  estoque: 2,
+  limiteSemanal: 2,
 };
 
 function createHarness({ rewardRecord = reward, balance = 150 } = {}) {
@@ -36,14 +36,14 @@ function createHarness({ rewardRecord = reward, balance = 150 } = {}) {
   return { service, calls };
 }
 
-test('aprova quando aluno tem Gold e recompensa ativa com estoque', async () => {
+test('aprova quando aluno tem Gold suficiente e recompensa ativa', async () => {
   const { service, calls } = createHarness();
 
   const result = await service.validateRequest(12, REWARD_ID);
 
   assert.equal(result.approved, true);
   assert.equal(result.balance, 150);
-  assert.equal(result.reward.estoque, 2);
+  assert.equal(result.reward.custoGold, 100);
   assert.deepEqual(calls.map(([name]) => name), [
     'lockUser',
     'findRewardForValidation',
@@ -69,11 +69,17 @@ test('rejeita recompensa inativa sem consultar o saldo nem alterar dados', async
   assert.deepEqual(calls.map(([name]) => name), ['lockUser', 'findRewardForValidation']);
 });
 
-test('rejeita recompensa sem estoque sem consultar o saldo nem alterar dados', async () => {
-  const { service, calls } = createHarness({ rewardRecord: { ...reward, estoque: 0 } });
+test('rejeita recompensa inexistente sem consultar o saldo nem alterar dados', async () => {
+  const { service, calls } = createHarness({ rewardRecord: null });
 
-  await assert.rejects(service.validateRequest(12, REWARD_ID), { code: 'REWARD_UNAVAILABLE' });
-  assert.deepEqual(calls.map(([name]) => name), ['lockUser', 'findRewardForValidation']);
+  await assert.rejects(service.validateRequest(12, REWARD_ID), {
+    code: 'REWARD_NOT_FOUND',
+  });
+
+  assert.deepEqual(calls.map(([name]) => name), [
+    'lockUser',
+    'findRewardForValidation',
+  ]);
 });
 
 test('rejeita identificador inválido antes de abrir transação', async () => {
