@@ -26,3 +26,8 @@ export async function getWalletMovements() {
   const data = await apiGet('/api/v1/wallet/movements?limit=100');
   return data.movements;
 }
+
+export async function getPurchasesHistory() {
+  const data = await apiGet('/api/v1/activity-history');
+  return data.purchases;
+}

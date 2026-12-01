@@ -8,6 +8,7 @@ const json = (status, body) => ({ status, body });
 export function createActivityHistoryRoute({
   requireUser = defaultRequireUser,
   service = defaultService,
+  redemptionsRepository = defaultRedemptionsRepository,
 } = {}) {
   async function getHistory({ method, headers } = {}) {
     if (method !== 'GET') {
@@ -17,8 +18,9 @@ export function createActivityHistoryRoute({
     try {
       const userId = await requireUser(headers);
       const history = await service.getActivityHistory(userId);
+      const purchases = await redemptionsRepository.findByUserId(userId, 100);
 
-      return json(200, history);
+      return json(200, { ...history, purchases });
     } catch (error) {
       if (error?.code === 'UNAUTHENTICATED') {
         return json(401, { code: error.code, message: error.message });

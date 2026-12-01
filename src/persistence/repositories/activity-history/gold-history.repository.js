@@ -71,12 +71,12 @@ async function findByUserId(userId) {
 
     return {
       id: movement.id,
-      userId: Number(movement.user_id),
+      userId: Number(userId),
       description: movement.description ?? "Movimentação de Gold",
       type: movement.type,
       amount: isDebit ? -amount : amount,
-      sourceEventId: movement.source_event_id,
-      date: new Date(movement.created_at).toISOString(),
+      sourceEventId: movement.sourceEventId,
+      date: new Date(movement.createdAt).toISOString(),
     };
   });
 }

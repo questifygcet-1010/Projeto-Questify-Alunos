@@ -5,7 +5,10 @@ async function createRoute(options) {
   const { createActivityHistoryRoute } = await import(
     '../../../src/presentation/http/activity-history-route.js'
   );
-  return createActivityHistoryRoute(options);
+  return createActivityHistoryRoute({
+    redemptionsRepository: { findByUserId: async () => [] },
+    ...options,
+  });
 }
 
 test('GET autenticado deve retornar o histórico', async () => {
@@ -75,4 +78,32 @@ test('deve retornar 500 quando serviço falha inesperadamente', async () => {
 
   assert.equal(result.status, 500);
   assert.equal(result.body.code, 'INTERNAL_ERROR');
+});
+
+
+test('GET deve incluir compras do usuário autenticado', async () => {
+  const purchases = [
+    { id: 9, rewardName: 'Recompensa', pricePaid: 50, createdAt: '2026-01-01' },
+  ];
+  let requestedUserId;
+  let requestedLimit;
+
+  const route = await createRoute({
+    requireUser: async () => 42,
+    service: { getActivityHistory: async () => ({ xp: [], gold: [] }) },
+    redemptionsRepository: {
+      findByUserId: async (userId, limit) => {
+        requestedUserId = userId;
+        requestedLimit = limit;
+        return purchases;
+      },
+    },
+  });
+
+  const result = await route.getHistory({ method: 'GET', headers: {} });
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.purchases, purchases);
+  assert.equal(requestedUserId, 42);
+  assert.equal(requestedLimit, 100);
 });

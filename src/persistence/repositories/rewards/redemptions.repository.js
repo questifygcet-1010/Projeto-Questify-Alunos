@@ -27,6 +27,18 @@ export const redemptionsRepository = {
     return rows[0] ? toRedemption(rows[0]) : null;
   },
 
+  async findByUserId(userId, limit = 100) {
+    const rows = await executor().unsafe(
+      `SELECT id, user_id, reward_id, reward_name, price_paid, idempotency_key, created_at
+         FROM public.redemptions
+        WHERE user_id = $1
+        ORDER BY created_at DESC, id DESC
+        LIMIT $2`,
+      [userId, limit],
+    );
+    return rows.map(toRedemption);
+  },
+
   async create({ userId, reward, pricePaid, idempotencyKey }, tx) {
     const rows = await executor(tx).unsafe(
       `INSERT INTO public.redemptions

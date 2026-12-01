@@ -6,6 +6,7 @@ import {
   getRewardCatalog,
   getWalletBalance,
   getWalletMovements,
+  getPurchasesHistory,
   redeemReward,
   validateRewardRedemption,
 } from '@/services/rewards';
@@ -176,6 +177,9 @@ export default function RewardStore() {
   const [movements, setMovements] = useState([]);
   const [movementsLoading, setMovementsLoading] = useState(true);
   const [movementsError, setMovementsError] = useState('');
+  const [purchases, setPurchases] = useState([]);
+  const [purchasesLoading, setPurchasesLoading] = useState(true);
+  const [purchasesError, setPurchasesError] = useState('');
   const [activeTab, setActiveTab] = useState('catalog');
   const [category, setCategory] = useState('TODAS');
   const [search, setSearch] = useState('');
@@ -187,14 +191,17 @@ export default function RewardStore() {
     setCatalogLoading(true);
     setBalanceLoading(true);
     setMovementsLoading(true);
+    setPurchasesLoading(true);
     setCatalogError('');
     setBalanceError('');
     setMovementsError('');
+    setPurchasesError('');
 
-    const [catalogResult, balanceResult, movementsResult] = await Promise.allSettled([
+    const [catalogResult, balanceResult, movementsResult, purchasesResult] = await Promise.allSettled([
       getRewardCatalog(),
       getWalletBalance(),
       getWalletMovements(),
+      getPurchasesHistory(),
     ]);
 
     if (catalogResult.status === 'fulfilled') {
@@ -218,9 +225,17 @@ export default function RewardStore() {
       setMovementsError(getErrorMessage(movementsResult.reason));
     }
 
+    if (purchasesResult.status === 'fulfilled') {
+      setPurchases(purchasesResult.value);
+    } else {
+      setPurchases([]);
+      setPurchasesError(getErrorMessage(purchasesResult.reason));
+    }
+
     setCatalogLoading(false);
     setBalanceLoading(false);
     setMovementsLoading(false);
+    setPurchasesLoading(false);
   }, []);
 
   useEffect(() => {
@@ -245,6 +260,19 @@ export default function RewardStore() {
       setMovementsError(getErrorMessage(error));
     } finally {
       setMovementsLoading(false);
+    }
+  }, []);
+
+  const loadPurchases = useCallback(async () => {
+    setPurchasesLoading(true);
+    setPurchasesError('');
+    try {
+      setPurchases(await getPurchasesHistory());
+    } catch (error) {
+      setPurchases([]);
+      setPurchasesError(getErrorMessage(error));
+    } finally {
+      setPurchasesLoading(false);
     }
   }, []);
 
@@ -286,7 +314,7 @@ export default function RewardStore() {
       } else {
         loadStore();
       }
-      await loadMovements();
+      await Promise.all([loadMovements(), loadPurchases()]);
       setSelection((current) => ({ ...current, result, stage: 'complete' }));
       setNotice(`${selection.reward.nome} resgatada com sucesso.`);
     } catch (error) {
@@ -443,6 +471,39 @@ export default function RewardStore() {
             </ol>
           ) : (
             <p className={styles.historyMessage}>Nenhuma movimentação registrada ainda.</p>
+          )}
+
+          <div className={styles.historyHeading} style={{ marginTop: 32 }}>
+            <div>
+              <h2>Histórico de compras</h2>
+              <p>Recompensas resgatadas na loja.</p>
+            </div>
+            <button type="button" className={styles.secondaryButton} onClick={loadPurchases} disabled={purchasesLoading}>
+              {purchasesLoading ? 'Atualizando…' : 'Atualizar'}
+            </button>
+          </div>
+          {purchasesLoading ? (
+            <p className={styles.historyMessage}>Carregando compras…</p>
+          ) : purchasesError ? (
+            <div className={styles.historyMessage} role="alert">
+              <p>{purchasesError}</p>
+              <button type="button" className={styles.secondaryButton} onClick={loadPurchases}>Tentar novamente</button>
+            </div>
+          ) : purchases.length ? (
+            <ol className={styles.movementList}>
+              {purchases.map((purchase) => (
+                <li className={styles.movement} key={purchase.id}>
+                  <div className={styles.movementDetails}>
+                    <strong>{purchase.rewardName}</strong>
+                    <span>Resgate #{purchase.id}</span>
+                    <time dateTime={purchase.createdAt}>{formatMovementDate(purchase.createdAt)}</time>
+                  </div>
+                  <strong className={styles.debitAmount}>-{formatGold(purchase.pricePaid)} Gold</strong>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className={styles.historyMessage}>Nenhuma compra registrada ainda.</p>
           )}
         </section>
       )}
