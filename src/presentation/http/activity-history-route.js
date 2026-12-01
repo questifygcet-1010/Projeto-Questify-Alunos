@@ -1,5 +1,6 @@
 import { requireUser as defaultRequireUser } from '../../security/require-user.js';
 import activityHistoryModule from '../../business/application/activity-history/activity-history.service.js';
+import { redemptionsRepository as defaultRedemptionsRepository } from '../../persistence/repositories/rewards/redemptions.repository.js';
 
 const defaultService = activityHistoryModule;
 
