@@ -3,10 +3,11 @@ import { ConflictError, NotFoundError } from '../../../shared/errors.js';
 export const REDEMPTION_MESSAGES = Object.freeze({
   REWARD_ID_INVALID: 'Informe uma recompensa válida.',
   REWARD_NOT_FOUND: 'Recompensa não encontrada.',
-  REWARD_UNAVAILABLE: 'Esta recompensa está inativa ou sem estoque.',
+  REWARD_UNAVAILABLE: 'Esta recompensa está inativa.',
   INSUFFICIENT_GOLD: 'Gold insuficiente para resgatar esta recompensa.',
   IDEMPOTENCY_KEY_INVALID: 'Informe uma chave de idempotência válida.',
   IDEMPOTENCY_KEY_REUSED: 'Esta chave de idempotência já foi usada em outro resgate.',
+  WEEKLY_LIMIT_REACHED: 'Você atingiu o limite semanal desta recompensa.',
 });
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +26,7 @@ export function assertRewardAvailable(reward) {
   if (!reward) {
     throw new NotFoundError('REWARD_NOT_FOUND', REDEMPTION_MESSAGES.REWARD_NOT_FOUND);
   }
-  if (reward.ativa !== true || !Number.isSafeInteger(reward.estoque) || reward.estoque <= 0) {
+  if (reward.ativa !== true) {
     throw new ConflictError('REWARD_UNAVAILABLE', REDEMPTION_MESSAGES.REWARD_UNAVAILABLE);
   }
 }
@@ -33,5 +34,12 @@ export function assertRewardAvailable(reward) {
 export function assertSufficientGold(balance, price) {
   if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(price) || price <= 0 || balance < price) {
     throw new ConflictError('INSUFFICIENT_GOLD', REDEMPTION_MESSAGES.INSUFFICIENT_GOLD);
+  }
+}
+
+export function assertWithinWeeklyLimit(limiteSemanal, usados) {
+  if (limiteSemanal === null || limiteSemanal === undefined) return; // sem limite
+  if (usados >= limiteSemanal) {
+    throw new ConflictError('WEEKLY_LIMIT_REACHED', REDEMPTION_MESSAGES.WEEKLY_LIMIT_REACHED);
   }
 }

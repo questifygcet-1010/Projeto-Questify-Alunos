@@ -37,4 +37,16 @@ export const redemptionsRepository = {
     );
     return toRedemption(rows[0]);
   },
+
+  async countSince(userId, rewardId, since, tx) {
+    const rows = await executor(tx).unsafe(
+      `SELECT count(*)::int AS total
+         FROM public.redemptions
+        WHERE user_id = $1
+          AND reward_id = $2
+          AND created_at >= $3`,
+      [userId, rewardId, since],
+    );
+    return rows[0].total;
+  },
 };

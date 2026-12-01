@@ -6,6 +6,7 @@ import { redemptionValidationRepository as defaultRewardsRepository } from '../.
 import {
   assertRewardAvailable,
   assertSufficientGold,
+  assertWithinWeeklyLimit,
   parseIdempotencyKey,
   parseRewardId,
   REDEMPTION_MESSAGES,
@@ -46,13 +47,12 @@ export function createRedemptionService({
         const reward = await rewardsRepository.lockRewardForRedemption(rewardId, tx);
         assertRewardAvailable(reward);
 
+        const seteDiasAtras = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const usados = await redemptionsRepository.countSince(userId, rewardId, seteDiasAtras, tx);
+        assertWithinWeeklyLimit(reward.limiteSemanal, usados);
+
         const balance = await goldLedgerRepository.findBalanceByUserId(userId, tx);
         assertSufficientGold(balance, reward.custoGold);
-
-        const estoque = await rewardsRepository.decrementStock(reward.id, tx);
-        if (estoque === null) {
-          throw new ConflictError('REWARD_UNAVAILABLE', REDEMPTION_MESSAGES.REWARD_UNAVAILABLE);
-        }
 
         const redemption = await redemptionsRepository.create({
           userId,
@@ -74,7 +74,6 @@ export function createRedemptionService({
         return {
           ...redemption,
           balance: await goldLedgerRepository.findBalanceByUserId(userId, tx),
-          estoque,
           idempotent: false,
         };
       });

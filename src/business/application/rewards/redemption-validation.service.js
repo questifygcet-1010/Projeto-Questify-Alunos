@@ -38,8 +38,7 @@ export function createRedemptionValidationService({
             id: reward.id,
             codigo: reward.codigo,
             nome: reward.nome,
-            custoGold: reward.custoGold,
-            estoque: reward.estoque,
+            custoGold: reward.custoGold
           },
           balance,
         };

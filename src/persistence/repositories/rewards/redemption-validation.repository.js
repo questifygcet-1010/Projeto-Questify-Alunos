@@ -11,7 +11,7 @@ export const redemptionValidationRepository = {
 
   async lockRewardForRedemption(rewardId, tx) {
     const rows = await tx.unsafe(
-      `SELECT id, codigo, nome, custo_gold, ativa, estoque
+      `SELECT id, codigo, nome, custo_gold, ativa, limite_semanal
          FROM public.rewards
         WHERE id = $1
         FOR UPDATE`,
@@ -25,24 +25,13 @@ export const redemptionValidationRepository = {
       nome: rows[0].nome,
       custoGold: Number(rows[0].custo_gold),
       ativa: rows[0].ativa,
-      estoque: Number(rows[0].estoque),
+      limiteSemanal: rows[0].limite_semanal,
     };
-  },
-
-  async decrementStock(rewardId, tx) {
-    const rows = await tx.unsafe(
-      `UPDATE public.rewards
-          SET estoque = estoque - 1
-        WHERE id = $1 AND ativa IS TRUE AND estoque > 0
-        RETURNING estoque`,
-      [rewardId],
-    );
-    return rows[0] ? Number(rows[0].estoque) : null;
   },
 
   async findRewardForValidation(rewardId, tx = getPool()) {
     const rows = await tx.unsafe(
-      `SELECT id, codigo, nome, custo_gold, ativa, estoque
+      `SELECT id, codigo, nome, custo_gold, ativa
          FROM public.rewards
         WHERE id = $1
         FOR UPDATE`,
@@ -56,7 +45,6 @@ export const redemptionValidationRepository = {
       nome: rows[0].nome,
       custoGold: Number(rows[0].custo_gold),
       ativa: rows[0].ativa,
-      estoque: Number(rows[0].estoque),
     };
   },
 

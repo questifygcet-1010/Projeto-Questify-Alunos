@@ -13,7 +13,6 @@ export async function listCatalog() {
     custoGold: r.custoGold,
     categoria: r.categoria,
     tipoBeneficio: r.tipoBeneficio,
-    limiteSemanal: r.limiteSemanal,
-    estoque: r.estoque,
+    limiteSemanal: r.limiteSemanal
   }));
 }

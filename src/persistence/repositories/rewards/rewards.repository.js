@@ -1,7 +1,7 @@
 import { getPool } from '../../postgres/pool.js';
 
 const COLUNAS = `id, codigo, nome, descricao, custo_gold, categoria,
-                 tipo_beneficio, limite_semanal, ativa, estoque`;
+                 tipo_beneficio, limite_semanal, ativa`;
 
 // Converte uma linha do banco (snake_case) para o formato do código (camelCase).
 function toReward(row) {
@@ -15,7 +15,6 @@ function toReward(row) {
     tipoBeneficio: row.tipo_beneficio,
     limiteSemanal: row.limite_semanal, // null = sem limite
     ativa: row.ativa,
-    estoque: Number(row.estoque),
   };
 }
 
@@ -39,8 +38,8 @@ export async function upsertReward(reward, tx) {
   await tx.unsafe(
     `INSERT INTO rewards
        (codigo, nome, descricao, custo_gold, categoria,
-        tipo_beneficio, limite_semanal, ativa, estoque)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8)
+        tipo_beneficio, limite_semanal, ativa)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, true)
      ON CONFLICT (codigo) DO UPDATE SET
        nome           = EXCLUDED.nome,
        descricao      = EXCLUDED.descricao,
@@ -56,8 +55,7 @@ export async function upsertReward(reward, tx) {
       reward.custoGold,
       reward.categoria,
       reward.tipoBeneficio,
-      reward.limiteSemanal,
-      reward.estoque,
+      reward.limiteSemanal
     ],
   );
 }
