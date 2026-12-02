@@ -1,4 +1,7 @@
 AGENTS.md
+.env
+.env.*
+!.env.example
 frontend/.next/
 frontend/out/
 node_modules/
