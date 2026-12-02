@@ -9,6 +9,7 @@ const STATUS_BY_CODE = Object.freeze({
   REWARD_UNAVAILABLE: 409,
   INSUFFICIENT_GOLD: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
+  WEEKLY_LIMIT_REACHED: 409,
 });
 
 const json = (status, body, headers) => ({ status, body, ...(headers ? { headers } : {}) });

@@ -18,8 +18,7 @@ export function redeemReward(rewardId, idempotencyKey) {
 }
 
 export async function getWalletBalance() {
-  const data = await apiGet('/api/v1/wallet');
-  return data.balance;
+  return apiGet('/api/v1/wallet');
 }
 
 export async function getWalletMovements() {

@@ -31,7 +31,7 @@ export const redemptionValidationRepository = {
 
   async findRewardForValidation(rewardId, tx = getPool()) {
     const rows = await tx.unsafe(
-      `SELECT id, codigo, nome, custo_gold, ativa
+      `SELECT id, codigo, nome, custo_gold, ativa, limite_semanal
          FROM public.rewards
         WHERE id = $1
         FOR UPDATE`,
@@ -45,6 +45,7 @@ export const redemptionValidationRepository = {
       nome: rows[0].nome,
       custoGold: Number(rows[0].custo_gold),
       ativa: rows[0].ativa,
+      limiteSemanal: rows[0].limite_semanal,
     };
   },
 

@@ -61,4 +61,16 @@ export const redemptionsRepository = {
     );
     return rows[0].total;
   },
+
+  async countByUserSince(userId, since, tx) {
+    const rows = await executor(tx).unsafe(
+      `SELECT reward_id, count(*)::int AS total
+         FROM public.redemptions
+        WHERE user_id = $1
+          AND created_at >= $2
+        GROUP BY reward_id`,
+      [userId, since],
+    );
+    return Object.fromEntries(rows.map((row) => [row.reward_id, Number(row.total)]));
+  },
 };

@@ -12,7 +12,7 @@ const reward = {
   limiteSemanal: 2,
 };
 
-function createHarness({ rewardRecord = reward, balance = 150 } = {}) {
+function createHarness({ rewardRecord = reward, balance = 150, weeklyRedemptions = 0 } = {}) {
   const calls = [];
   const service = createRedemptionValidationService({
     repository: {
@@ -25,6 +25,12 @@ function createHarness({ rewardRecord = reward, balance = 150 } = {}) {
         return true;
       },
     },
+    redemptionsRepository: {
+      async countSince(...args) {
+        calls.push(['countSince', ...args]);
+        return weeklyRedemptions;
+      },
+    },
     goldLedgerRepository: {
       async findBalanceByUserId(...args) {
         calls.push(['findBalanceByUserId', ...args]);
@@ -32,6 +38,7 @@ function createHarness({ rewardRecord = reward, balance = 150 } = {}) {
       },
     },
     transaction: async (work) => work({ transaction: true }),
+    now: () => new Date('2026-12-01T12:00:00.000Z'),
   });
   return { service, calls };
 }
@@ -44,9 +51,14 @@ test('aprova quando aluno tem Gold suficiente e recompensa ativa', async () => {
   assert.equal(result.approved, true);
   assert.equal(result.balance, 150);
   assert.equal(result.reward.custoGold, 100);
+  assert.equal(result.weeklyLimit, 2);
+  assert.equal(result.weeklyUsed, 0);
+  assert.equal(result.weeklyRemaining, 2);
+  assert.equal(result.weeklyResetsAt, '2026-12-07T03:00:00.000Z');
   assert.deepEqual(calls.map(([name]) => name), [
     'lockUser',
     'findRewardForValidation',
+    'countSince',
     'findBalanceByUserId',
   ]);
 });
@@ -58,8 +70,16 @@ test('rejeita Gold insuficiente sem executar operações de escrita', async () =
   assert.deepEqual(calls.map(([name]) => name), [
     'lockUser',
     'findRewardForValidation',
+    'countSince',
     'findBalanceByUserId',
   ]);
+});
+
+test('rejeita quando o limite semanal já foi atingido', async () => {
+  const { service, calls } = createHarness({ weeklyRedemptions: 2 });
+
+  await assert.rejects(service.validateRequest(12, REWARD_ID), { code: 'WEEKLY_LIMIT_REACHED' });
+  assert.equal(calls.some(([name]) => name === 'findBalanceByUserId'), false);
 });
 
 test('rejeita recompensa inativa sem consultar o saldo nem alterar dados', async () => {

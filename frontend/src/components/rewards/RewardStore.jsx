@@ -36,9 +36,28 @@ function formatMovementDate(value) {
   }).format(date);
 }
 
+function formatCountdown(target, now) {
+  const targetTime = new Date(target).getTime();
+  if (Number.isNaN(targetTime)) return '—';
+
+  const remaining = Math.max(0, targetTime - (now ?? Date.now()));
+  if (remaining === 0) return 'agora';
+
+  const totalMinutes = Math.floor(remaining / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}min`;
+  if (minutes > 0) return `${minutes}min`;
+  return 'menos de 1min';
+}
+
 function getErrorMessage(error) {
   if (error?.code === 'INSUFFICIENT_GOLD') return 'Seu saldo mudou e não é mais suficiente para este resgate.';
   if (error?.code === 'REWARD_UNAVAILABLE') return 'Esta recompensa acabou de ficar indisponível. Atualize a loja.';
+  if (error?.code === 'WEEKLY_LIMIT_REACHED') return 'Você atingiu o limite semanal desta recompensa. Aguarde a renovação.';
   if (error?.code === 'UNAUTHENTICATED') return 'Sua sessão expirou. Entre novamente para resgatar recompensas.';
   return error?.message || 'Não foi possível concluir a operação. Tente novamente.';
 }
@@ -61,10 +80,19 @@ function SparkleIcon() {
   );
 }
 
-function RewardCard({ reward, balance, balanceReady, busy, onRedeem }) {
-  const unavailable = reward.estoque <= 0;
+function RewardCard({ reward, balance, balanceReady, busy, weekly, now, onRedeem }) {
   const insufficient = balance !== null && balance < reward.custoGold;
-  const disabled = unavailable || insufficient || !balanceReady || busy;
+  const limitReached = weekly?.weeklyLimit !== null
+    && weekly?.weeklyLimit !== undefined
+    && weekly.weeklyRemaining === 0;
+  const disabled = insufficient || !balanceReady || busy || limitReached;
+  const buttonLabel = !balanceReady
+    ? 'Saldo indisponível'
+    : insufficient
+      ? 'Gold insuficiente'
+      : limitReached
+        ? 'Limite atingido'
+        : 'Resgatar';
 
   return (
     <article className={styles.card}>
@@ -74,9 +102,16 @@ function RewardCard({ reward, balance, balanceReady, busy, onRedeem }) {
       <div className={styles.rewardIcon}><SparkleIcon /></div>
       <h3 className={styles.rewardName}>{reward.nome}</h3>
       <p className={styles.description}>{reward.descricao}</p>
-      {reward.limiteSemanal && (
+      {weekly && weekly.weeklyLimit !== null && weekly.weeklyLimit !== undefined ? (
+        <div className={styles.weeklyLimit}>
+          <p className={styles.weeklyCount}>
+            <strong>{weekly.weeklyRemaining}</strong> de {weekly.weeklyLimit} restantes esta semana
+          </p>
+          <p className={styles.weeklyReset}>Renova em {formatCountdown(weekly.weeklyResetsAt, now)}</p>
+        </div>
+      ) : reward.limiteSemanal ? (
         <p className={styles.limit}>Limite: {reward.limiteSemanal} por semana</p>
-      )}
+      ) : null}
       <div className={styles.cardBottom}>
         <span className={styles.price}>
           <GoldIcon className={styles.goldIcon} />
@@ -88,9 +123,9 @@ function RewardCard({ reward, balance, balanceReady, busy, onRedeem }) {
           className={styles.redeemButton}
           disabled={disabled}
           onClick={() => onRedeem(reward)}
-          title={unavailable ? 'Recompensa esgotada' : insufficient ? 'Saldo insuficiente' : undefined}
+          title={limitReached ? 'Limite semanal atingido' : insufficient ? 'Saldo insuficiente' : undefined}
         >
-          {unavailable ? 'Esgotado' : !balanceReady ? 'Saldo indisponível' : insufficient ? 'Gold insuficiente' : 'Resgatar'}
+          {buttonLabel}
         </button>
       </div>
     </article>
@@ -144,6 +179,16 @@ function ConfirmationDialog({ selection, submitting, onClose, onConfirm }) {
         <div className={styles.receipt}>
           <div><span>Custo</span><strong><GoldIcon className={styles.goldIcon} /> {formatGold(selection.reward.custoGold)} Gold</strong></div>
           <div><span>Saldo após o resgate</span><strong>{isComplete ? `${formatGold(selection.result.balance)} Gold` : `${formatGold(selection.validation.balance - selection.reward.custoGold)} Gold`}</strong></div>
+          {selection.validation?.weeklyLimit !== null && selection.validation?.weeklyLimit !== undefined && (
+            <div>
+              <span>Limite semanal</span>
+              <strong>
+                {isComplete
+                  ? `${selection.result.weeklyRemaining} de ${selection.result.weeklyLimit} restantes`
+                  : `${selection.validation.weeklyRemaining} de ${selection.validation.weeklyLimit} restantes`}
+              </strong>
+            </div>
+          )}
           {isComplete && selection.result.id && <div><span>Resgate</span><strong>#{selection.result.id}</strong></div>}
         </div>
         {selection.error && <p className={styles.dialogError} role="alert">{selection.error}</p>}
@@ -159,7 +204,7 @@ function ConfirmationDialog({ selection, submitting, onClose, onConfirm }) {
         )}
         {!isComplete && (
           <p className={styles.idempotencyNote}>
-            O saldo e o estoque serão atualizados juntos após a confirmação.
+            O saldo e o limite semanal serão atualizados juntos após a confirmação.
           </p>
         )}
       </section>
@@ -170,6 +215,8 @@ function ConfirmationDialog({ selection, submitting, onClose, onConfirm }) {
 export default function RewardStore() {
   const [rewards, setRewards] = useState([]);
   const [balance, setBalance] = useState(null);
+  const [weeklyLimits, setWeeklyLimits] = useState({});
+  const [now, setNow] = useState(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
@@ -212,9 +259,14 @@ export default function RewardStore() {
     }
 
     if (balanceResult.status === 'fulfilled') {
-      setBalance(balanceResult.value);
+      const wallet = balanceResult.value;
+      setBalance(Number.isSafeInteger(wallet?.balance) ? wallet.balance : null);
+      setWeeklyLimits(Object.fromEntries(
+        (wallet?.weeklyLimits ?? []).map((limit) => [limit.rewardId, limit]),
+      ));
     } else {
       setBalance(null);
+      setWeeklyLimits({});
       setBalanceError(getErrorMessage(balanceResult.reason));
     }
 
@@ -241,6 +293,12 @@ export default function RewardStore() {
   useEffect(() => {
     loadStore();
   }, [loadStore]);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const filteredRewards = useMemo(() => rewards.filter((reward) => {
     const matchesCategory = category === 'TODAS' || reward.categoria === category;
@@ -285,6 +343,18 @@ export default function RewardStore() {
     setSubmitting(true);
     try {
       const validation = await validateRewardRedemption(reward.id);
+      if (validation?.weeklyLimit !== undefined) {
+        setWeeklyLimits((current) => ({
+          ...current,
+          [reward.id]: {
+            rewardId: reward.id,
+            weeklyLimit: validation.weeklyLimit,
+            weeklyUsed: validation.weeklyUsed,
+            weeklyRemaining: validation.weeklyRemaining,
+            weeklyResetsAt: validation.weeklyResetsAt,
+          },
+        }));
+      }
       setSelection({
         reward,
         validation,
@@ -294,7 +364,11 @@ export default function RewardStore() {
       });
     } catch (error) {
       setNotice(getErrorMessage(error));
-      if (error?.code === 'INSUFFICIENT_GOLD' || error?.code === 'REWARD_UNAVAILABLE') loadStore();
+      if (
+        error?.code === 'INSUFFICIENT_GOLD'
+        || error?.code === 'REWARD_UNAVAILABLE'
+        || error?.code === 'WEEKLY_LIMIT_REACHED'
+      ) loadStore();
     } finally {
       setSubmitting(false);
     }
@@ -307,19 +381,28 @@ export default function RewardStore() {
     try {
       const result = await redeemReward(selection.reward.id, selection.idempotencyKey);
       setBalance(result.balance);
-      if (Number.isSafeInteger(result.estoque)) {
-        setRewards((current) => current.map((reward) => (
-          reward.id === selection.reward.id ? { ...reward, estoque: result.estoque } : reward
-        )));
-      } else {
-        loadStore();
+      if (result.weeklyLimit !== undefined) {
+        setWeeklyLimits((current) => ({
+          ...current,
+          [selection.reward.id]: {
+            rewardId: selection.reward.id,
+            weeklyLimit: result.weeklyLimit,
+            weeklyUsed: result.weeklyUsed,
+            weeklyRemaining: result.weeklyRemaining,
+            weeklyResetsAt: result.weeklyResetsAt,
+          },
+        }));
       }
       await Promise.all([loadMovements(), loadPurchases()]);
       setSelection((current) => ({ ...current, result, stage: 'complete' }));
       setNotice(`${selection.reward.nome} resgatada com sucesso.`);
     } catch (error) {
       setSelection((current) => ({ ...current, error: getErrorMessage(error) }));
-      if (error?.code === 'INSUFFICIENT_GOLD' || error?.code === 'REWARD_UNAVAILABLE') loadStore();
+      if (
+        error?.code === 'INSUFFICIENT_GOLD'
+        || error?.code === 'REWARD_UNAVAILABLE'
+        || error?.code === 'WEEKLY_LIMIT_REACHED'
+      ) loadStore();
     } finally {
       setSubmitting(false);
     }
@@ -420,6 +503,8 @@ export default function RewardStore() {
                 balance={balance}
                 balanceReady={!balanceLoading && Number.isSafeInteger(balance)}
                 busy={submitting}
+                weekly={weeklyLimits[reward.id]}
+                now={now}
                 onRedeem={beginRedemption}
               />
             ))}

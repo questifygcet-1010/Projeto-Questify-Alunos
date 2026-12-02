@@ -64,6 +64,7 @@ function createHarness({
       },
     },
     transaction: async (work) => work({ transaction: true }),
+    now: () => new Date('2026-12-01T12:00:00.000Z'),
   });
   return { service, calls };
 }
@@ -76,6 +77,10 @@ test('efetiva resgate respeitando o limite semanal e debitando Gold', async () =
   assert.equal(result.pricePaid, reward.custoGold);
   assert.equal(result.balance, 50);
   assert.equal(result.idempotent, false);
+  assert.equal(result.weeklyLimit, 2);
+  assert.equal(result.weeklyUsed, 1);
+  assert.equal(result.weeklyRemaining, 1);
+  assert.equal(result.weeklyResetsAt, '2026-12-07T03:00:00.000Z');
   assert.deepEqual(calls.map(([name]) => name), [
     'lockUser',
     'findByIdempotencyKey',
@@ -160,12 +165,31 @@ test('retorna o resgate anterior sem registrar nova compra ou débito', async ()
     ...previous,
     balance: 150,
     idempotent: true,
+    weeklyLimit: null,
+    weeklyUsed: 0,
+    weeklyRemaining: null,
+    weeklyResetsAt: null,
   });
 
-  assert.equal(calls.some(([name]) => name === 'lockRewardForRedemption'), false);
-  assert.equal(calls.some(([name]) => name === 'countSince'), false);
+  assert.deepEqual(calls.map(([name]) => name), [
+    'lockUser',
+    'findByIdempotencyKey',
+    'lockRewardForRedemption',
+    'countSince',
+    'findBalanceByUserId',
+  ]);
   assert.equal(calls.some(([name]) => name === 'create'), false);
   assert.equal(calls.some(([name]) => name === 'createDebit'), false);
+});
+
+test('mostra o limite restante zerado após o último resgate da semana', async () => {
+  const { service } = createHarness({ weeklyRedemptions: 1 });
+
+  const result = await service.redeemReward(12, REWARD_ID, 'request-key-0001');
+
+  assert.equal(result.weeklyUsed, 2);
+  assert.equal(result.weeklyRemaining, 0);
+  assert.equal(result.weeklyResetsAt, '2026-12-07T03:00:00.000Z');
 });
 
 test('não permite reutilizar a mesma chave para outra recompensa', async () => {

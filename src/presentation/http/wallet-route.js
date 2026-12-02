@@ -1,13 +1,24 @@
 import { requireUser as defaultRequireUser } from '../../security/require-user.js';
 import { walletService as defaultWalletService } from '../../business/application/rewards/wallet.service.js';
+import { weeklyLimitService as defaultWeeklyLimitService } from '../../business/application/rewards/weekly-limit.service.js';
 
 const json = (status, body) => ({ status, body });
 
-export function createWalletRoute({ requireUser = defaultRequireUser, service = defaultWalletService } = {}) {
+export function createWalletRoute({
+  requireUser = defaultRequireUser,
+  service = defaultWalletService,
+  limitsService = defaultWeeklyLimitService,
+} = {}) {
   async function balance({ method, headers } = {}) {
     if (method !== 'GET') return json(405, { code: 'METHOD_NOT_ALLOWED' });
-    try { return json(200, await service.getBalance(await requireUser(headers))); }
-    catch (error) { return handleError(error); }
+    try {
+      const userId = await requireUser(headers);
+      const [wallet, weeklyLimits] = await Promise.all([
+        service.getBalance(userId),
+        limitsService.listWeeklyLimits(userId),
+      ]);
+      return json(200, { ...wallet, weeklyLimits });
+    } catch (error) { return handleError(error); }
   }
 
   async function movements({ method, headers, query } = {}) {

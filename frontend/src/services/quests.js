@@ -47,5 +47,11 @@ export async function listQuests() {
 export async function completeQuest(id) {
   if (MODO_DEMONSTRACAO) return mockResponse({ id, status: 'completed', demo: true }, 300);
   const resultado = await completeQuestApi(id);
-  return { id, status: 'completed', xpAwarded: resultado.xpAwarded, level: resultado.level };
+  return {
+    id,
+    status: 'completed',
+    xpAwarded: resultado.xpAwarded,
+    goldAwarded: resultado.goldAwarded,
+    level: resultado.level,
+  };
 }
