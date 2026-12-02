@@ -5,9 +5,6 @@ AGENTS.md
 frontend/.next/
 frontend/out/
 node_modules/
-.env
-.env.*
-!.env.example
 
 /test-results/
 /playwright-report/
