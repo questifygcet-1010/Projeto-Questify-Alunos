@@ -7,13 +7,13 @@ const guildsHttp = require('../api/_lib/guilds-http');
 const walletHttp = require('../api/_lib/wallet.http');
 const activityHistoryHttp = require('../api/_lib/activity-history.http');
 const questsHttp = require('../api/_lib/quests-http');
-const currentUserHttp = require('../api/v1/users/me');
-const currentUserProgressHttp = require('../api/v1/users/me/progress');
-const betterAuthHttp = require('../api/auth');
 const redemptionValidationHttp = require('../api/_lib/redemption-validation.http');
 const redemptionHttp = require('../api/_lib/redemption.http');
 const rewardsHttp = require('../api/_lib/rewards.http');
-
+const currentUserHttp = require('../api/v1/users/me');
+const currentUserProgressHttp = require('../api/v1/users/me/progress');
+const betterAuthHttp = require('../api/auth');
+const healthHttp = require('../api/health');
 
 const backendRoot = __dirname;
 const frontendRoot = resolve(backendRoot, '..', 'frontend', 'out');
@@ -162,7 +162,18 @@ const contentTypes = {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  if (url.pathname === '/api/health') return healthHttp(req, res);
   if (url.pathname === '/api/auth' || url.pathname.startsWith('/api/auth/')) {
+    if (
+      req.method === 'POST'
+      && (url.pathname === '/api/auth/login' || url.pathname === '/api/auth/register')
+    ) {
+      try {
+        req.body = await readJson(req);
+      } catch {
+        return sendJson(res, 413, { message: 'A requisição excede o tamanho permitido.' });
+      }
+    }
     try {
       await betterAuthHttp(req, res);
     } catch (error) {
@@ -194,7 +205,6 @@ const server = createServer(async (req, res) => {
   if (rewardRedemptionMatch) {
     return redemptionHttp.redeem(req, res, rewardRedemptionMatch[1]);
   }
-
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     try {
       await handleAuth(req, res, url.pathname);
