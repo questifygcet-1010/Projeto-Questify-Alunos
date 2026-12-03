@@ -11,6 +11,7 @@
     "start:local": "node --env-file-if-exists=.env.local backend/server.js",
     "dev": "next dev frontend",
     "dev:local": "concurrently -k -n api,web -c blue,green \"npm:start:local\" \"npm:dev\"",
+    "dev:supabase": "concurrently -k -n api,web -c blue,green \"npm:start\" \"npm:dev\"",
     "dev:docker": "concurrently -k -n api,web -c blue,green \"node backend/server.js\" \"next dev frontend -H 0.0.0.0 -p 3000\"",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose stop db",
