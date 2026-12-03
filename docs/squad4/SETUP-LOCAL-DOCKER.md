@@ -94,9 +94,9 @@ node --test tests/integration/rewards/redemption.integration.test.js
 
 ## Importante
 
-- O `.env` do repositório aponta para o Supabase e **não é usado** pelo container `app`; o Docker usa `DATABASE_URL=postgresql://questify:questify@db:5432/questify` e `DATABASE_SSL=disable`.
-- O `.env.local` é ignorado pelo Git e serve apenas para comandos executados no host.
-- O `.env` versionado contém uma credencial real do Supabase; não compartilhe e, idealmente, rotacione a senha.
+- O container `app` usa `DATABASE_URL=postgresql://questify:questify@db:5432/questify` e `DATABASE_SSL=disable`, definidos na configuração do Docker.
+- Para executar os serviços diretamente no host, use `.env.local`, criado a partir de `.env.example`; esse arquivo é ignorado pelo Git.
+- O antigo `.env` versionado foi removido desta branch. Como ele continha uma credencial real do Supabase, a equipe deve coordenar a rotação da senha.
 - Nada neste fluxo faz commit ou push; o repositório remoto permanece intocado.
 
 ## Problemas comuns
