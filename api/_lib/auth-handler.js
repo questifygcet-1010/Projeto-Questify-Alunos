@@ -1,5 +1,6 @@
 const { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } = require('node:crypto');
 const getDatabase = require('./db');
+const verifyRecaptcha = require('./recaptcha');
 
 const iterations = 310_000;
 
@@ -64,9 +65,20 @@ module.exports = function createAuthHandler(action) {
       return json(response, 400, { message: 'Requisição JSON inválida.' });
     }
 
+
     try {
-    const sql = getDatabase();
-    await ensureSchema(sql);
+      const captchaValid = await verifyRecaptcha(payload.captchaToken);
+
+      if (!captchaValid) {
+        return json(response, 400, {
+          error: 'RECAPTCHA_INVALID',
+          message: 'Confirme que você não é um robô.',
+        });
+      }
+
+      const sql = getDatabase();
+      await ensureSchema(sql);
+
 
     if (action === 'register') {
       const name = typeof payload.name === 'string' ? payload.name.trim() : '';
@@ -109,16 +121,34 @@ module.exports = function createAuthHandler(action) {
       refreshToken: token,
       user: { id: Number(user.id), name: user.name, email: user.email, role: user.role },
     });
+
     } catch (error) {
-      const code = error.message?.startsWith('Defina SUPABASE_DB_URL')
-        ? 'MISSING_SUPABASE_DB_URL'
-        : error.code || 'INTERNAL_ERROR';
+      const code = error.message === 'RECAPTCHA_SECRET_MISSING'
+        ? 'RECAPTCHA_SECRET_MISSING'
+        : error.message === 'RECAPTCHA_SERVICE_UNAVAILABLE'
+          ? 'RECAPTCHA_SERVICE_UNAVAILABLE'
+          : error.message?.startsWith('Defina SUPABASE_DB_URL')
+            ? 'MISSING_SUPABASE_DB_URL'
+            : error.code || 'INTERNAL_ERROR';
+
       console.error('Questify auth request failed:', { code, error });
-      const status = code === 'MISSING_SUPABASE_DB_URL' ? 503 : 500;
-      const message = status === 503
-        ? 'Configure SUPABASE_DB_URL no ambiente da Vercel.'
-        : `Erro interno do servidor (código ${code}).`;
+
+      const status = [
+        'MISSING_SUPABASE_DB_URL',
+        'RECAPTCHA_SECRET_MISSING',
+        'RECAPTCHA_SERVICE_UNAVAILABLE',
+      ].includes(code) ? 503 : 500;
+
+      const messages = {
+        MISSING_SUPABASE_DB_URL: 'Configure SUPABASE_DB_URL no ambiente da Vercel.',
+        RECAPTCHA_SECRET_MISSING: 'Configure RECAPTCHA_SECRET_KEY no ambiente do servidor.',
+        RECAPTCHA_SERVICE_UNAVAILABLE: 'Não foi possível verificar o reCAPTCHA. Tente novamente.',
+      };
+
+      const message = messages[code] || `Erro interno do servidor (código ${code}).`;
+
       return json(response, status, { message });
     }
+
   };
 };

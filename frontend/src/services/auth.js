@@ -1,8 +1,13 @@
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, apiPost, readApiResponse } from './http';
 
 /** POST /api/auth/login — guarda os tokens no localStorage (comportamento atual). */
-export async function login({ email, password }) {
-  const data = await apiPost('/api/auth/login', { email, password }, { authenticated: false });
+export async function login({ email, password, captchaToken }) {
+  const data = await apiPost(
+    '/api/auth/login',
+    { email, password, captchaToken },
+    { authenticated: false }
+  );
+
   saveSessionTokens(data);
   return data;
 }
