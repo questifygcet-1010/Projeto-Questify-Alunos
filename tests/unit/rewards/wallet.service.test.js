@@ -38,6 +38,7 @@ test('não credita novamente um evento já processado', async () => {
   const movement = {
     id: 1,
     user_id: 7,
+    type: 'CREDIT',
     amount: 30,
     source_event_id: 'quest-9',
   };
@@ -213,6 +214,7 @@ test('não credita novamente uma conclusão já processada', async () => {
   const movement = {
     id: 3,
     user_id: 7,
+    type: 'CREDIT',
     amount: 50,
     source_event_id: 'conclusion-15',
   };
@@ -398,4 +400,69 @@ test('rejeita limites inválidos no histórico de Gold', async () => {
       { code: 'VALIDATION_ERROR' },
     );
   }
+});
+
+test('rejeita débito existente como crédito duplicado', async () => {
+  const service = createWalletService({
+    transaction: (work) => work({}),
+    repository: {
+      async findBySourceEventId() {
+        return {
+          user_id: 7,
+          amount: 50,
+          type: 'DEBIT',
+          source_event_id: 'evento-123',
+        };
+      },
+      async findBalanceByUserId() {
+        return 100;
+      },
+    },
+  });
+
+  await assert.rejects(
+    () => service.creditForActivity({
+      userId: 7,
+      amount: 50,
+      sourceEventId: 'evento-123',
+    }),
+    { code: 'IDEMPOTENCY_CONFLICT' },
+  );
+});
+
+test('rejeita débito encontrado após conflito na inserção de crédito', async () => {
+  const tx = { id: 'transaction-debit-conflict' };
+  let searchCount = 0;
+
+  const service = createWalletService({
+    repository: {
+      async findBySourceEventId() {
+        searchCount++;
+        return searchCount === 1 ? null : {
+          user_id: 7,
+          amount: 50,
+          type: 'DEBIT',
+          source_event_id: 'conclusion-debit-conflict',
+        };
+      },
+      async createCredit() {
+        return null;
+      },
+      async findBalanceByUserId() {
+        return 100;
+      },
+    },
+  });
+
+  await assert.rejects(
+    () => service.creditGoldForQuest({
+      userId: 7,
+      amount: 50,
+      conclusionId: 'conclusion-debit-conflict',
+      tx,
+    }),
+    { code: 'IDEMPOTENCY_CONFLICT' },
+  );
+
+  assert.equal(searchCount, 2);
 });

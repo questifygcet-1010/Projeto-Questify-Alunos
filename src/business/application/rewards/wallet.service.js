@@ -36,7 +36,7 @@ export function createWalletService({
     const previous = await repository.findBySourceEventId(sourceEventId, tx);
 
     if (previous) {
-      if (Number(previous.user_id) !== userId || Number(previous.amount) !== amount) {
+      if (previous.type !== 'CREDIT' || Number(previous.user_id) !== userId || Number(previous.amount) !== amount) {
         throw appError(
           'O evento já foi processado com informações diferentes.',
           'IDEMPOTENCY_CONFLICT',
@@ -63,6 +63,7 @@ export function createWalletService({
 
       if (
         !original ||
+        original.type !== 'CREDIT' ||
         Number(original.user_id) !== userId ||
         Number(original.amount) !== amount
       ) {
