@@ -3,6 +3,7 @@ export const Categoria = Object.freeze({
   IMPULSOS: 'IMPULSOS',
   PROTECAO_SEQUENCIA: 'PROTECAO_SEQUENCIA',
   PRAZOS: 'PRAZOS',
+  DESCANSO: 'DESCANSO',
 });
 
 /** Efeito que a recompensa produz quando é resgatada. */
@@ -11,4 +12,6 @@ export const TipoBeneficio = Object.freeze({
   PROTECAO_SEQUENCIA: 'PROTECAO_SEQUENCIA',
   RECUPERAR_SEQUENCIA: 'RECUPERAR_SEQUENCIA',
   PRORROGACAO_PRAZO: 'PRORROGACAO_PRAZO',
+  DIA_DE_FOLGA: 'DIA_DE_FOLGA',
+  HORA_LIVRE: 'HORA_LIVRE',
 });

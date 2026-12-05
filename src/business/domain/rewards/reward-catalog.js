@@ -4,6 +4,8 @@ const CUSTO_XP_DOBRO = 150;
 const CUSTO_PROTECAO_SEQUENCIA = 150;
 const CUSTO_RECUPERAR_SEQUENCIA = 300;
 const CUSTO_PRORROGACAO_PRAZO = 100;
+const CUSTO_DIA_DE_FOLGA = 500;
+const CUSTO_HORA_LIVRE = 350;
 
 /**
  * @typedef {Object} Reward
@@ -53,5 +55,23 @@ export const REWARD_CATALOG = Object.freeze([
     categoria: Categoria.PRAZOS,
     tipoBeneficio: TipoBeneficio.PRORROGACAO_PRAZO,
     limiteSemanal: 2,
+  },
+  {
+    codigo: 'dia-de-folga',
+    nome: 'Dia de folga',
+    descricao: 'Use seus Gold para garantir um dia livre das atividades de estudo.',
+    custoGold: CUSTO_DIA_DE_FOLGA,
+    categoria: Categoria.DESCANSO,
+    tipoBeneficio: TipoBeneficio.DIA_DE_FOLGA,
+    limiteSemanal: 1,
+  },
+  {
+    codigo: 'hora-livre',
+    nome: 'Hora livre',
+    descricao: 'Reserve uma hora livre das atividades de estudo.',
+    custoGold: CUSTO_HORA_LIVRE,
+    categoria: Categoria.DESCANSO,
+    tipoBeneficio: TipoBeneficio.HORA_LIVRE,
+    limiteSemanal: 1,
   },
 ]);

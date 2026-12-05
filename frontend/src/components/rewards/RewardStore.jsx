@@ -17,6 +17,7 @@ const CATEGORIES = [
   { id: 'IMPULSOS', label: 'Impulsos' },
   { id: 'PROTECAO_SEQUENCIA', label: 'Sequência' },
   { id: 'PRAZOS', label: 'Prazos' },
+  { id: 'DESCANSO', label: 'Descanso' },
 ];
 
 const CATEGORY_LABELS = Object.fromEntries(
@@ -80,18 +81,19 @@ function SparkleIcon() {
   );
 }
 
-function RewardCard({ reward, balance, balanceReady, busy, weekly, now, onRedeem }) {
+function RewardCard({ reward, balance, balanceReady, busy, weekly, weeklyLoading, now, onRedeem }) {
   const insufficient = balance !== null && balance < reward.custoGold;
-  const limitReached = weekly?.weeklyLimit !== null
-    && weekly?.weeklyLimit !== undefined
-    && weekly.weeklyRemaining === 0;
+  const weeklyLimit = weekly?.weeklyLimit ?? reward.limiteSemanal;
+  const hasWeeklyLimit = weeklyLimit !== null && weeklyLimit !== undefined;
+  const showWeeklyCounter = hasWeeklyLimit && reward.categoria !== 'DESCANSO';
+  const limitReached = hasWeeklyLimit && weekly?.weeklyRemaining === 0;
   const disabled = insufficient || !balanceReady || busy || limitReached;
   const buttonLabel = !balanceReady
     ? 'Saldo indisponível'
-    : insufficient
-      ? 'Gold insuficiente'
-      : limitReached
-        ? 'Limite atingido'
+    : limitReached
+      ? 'Limite atingido'
+      : insufficient
+        ? 'Gold insuficiente'
         : 'Resgatar';
 
   return (
@@ -102,12 +104,16 @@ function RewardCard({ reward, balance, balanceReady, busy, weekly, now, onRedeem
       <div className={styles.rewardIcon}><SparkleIcon /></div>
       <h3 className={styles.rewardName}>{reward.nome}</h3>
       <p className={styles.description}>{reward.descricao}</p>
-      {weekly && weekly.weeklyLimit !== null && weekly.weeklyLimit !== undefined ? (
+      {showWeeklyCounter ? (
         <div className={styles.weeklyLimit}>
           <p className={styles.weeklyCount}>
-            <strong>{weekly.weeklyRemaining}</strong> de {weekly.weeklyLimit} restantes esta semana
+            <strong>{weekly ? weekly.weeklyRemaining : '—'}</strong> de {weeklyLimit} restantes esta semana
           </p>
-          <p className={styles.weeklyReset}>Renova em {formatCountdown(weekly.weeklyResetsAt, now)}</p>
+          <p className={styles.weeklyReset}>
+            {weekly
+              ? `Renova em ${formatCountdown(weekly.weeklyResetsAt, now)}`
+              : weeklyLoading ? 'Carregando contador semanal…' : 'Contador semanal indisponível'}
+          </p>
         </div>
       ) : reward.limiteSemanal ? (
         <p className={styles.limit}>Limite: {reward.limiteSemanal} por semana</p>
@@ -228,6 +234,7 @@ export default function RewardStore() {
   const [purchasesLoading, setPurchasesLoading] = useState(true);
   const [purchasesError, setPurchasesError] = useState('');
   const [activeTab, setActiveTab] = useState('catalog');
+  const [historyView, setHistoryView] = useState('expenses');
   const [category, setCategory] = useState('TODAS');
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
@@ -408,6 +415,8 @@ export default function RewardStore() {
     }
   }
 
+  const receivedMovements = movements.filter((movement) => movement.type === 'CREDIT');
+
   return (
     <div className={styles.store}>
       <header className={styles.pageHeader}>
@@ -504,6 +513,7 @@ export default function RewardStore() {
                 balanceReady={!balanceLoading && Number.isSafeInteger(balance)}
                 busy={submitting}
                 weekly={weeklyLimits[reward.id]}
+                weeklyLoading={balanceLoading}
                 now={now}
                 onRedeem={beginRedemption}
               />
@@ -522,74 +532,83 @@ export default function RewardStore() {
         <section className={styles.history} aria-labelledby="history-title">
           <div className={styles.historyHeading}>
             <div>
-              <h2 id="history-title">Histórico de Gold</h2>
-              <p>Créditos e débitos registrados na sua carteira.</p>
+              <h2 id="history-title">Histórico</h2>
+              <p>Consulte seus gastos e recebimentos de Gold.</p>
             </div>
-            <button type="button" className={styles.secondaryButton} onClick={loadMovements} disabled={movementsLoading}>
-              {movementsLoading ? 'Atualizando…' : 'Atualizar'}
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={historyView === 'received' ? loadMovements : loadPurchases}
+              disabled={historyView === 'received' ? movementsLoading : purchasesLoading}
+            >
+              {(historyView === 'received' ? movementsLoading : purchasesLoading) ? 'Atualizando…' : 'Atualizar'}
             </button>
           </div>
-          {movementsLoading ? (
-            <p className={styles.historyMessage} aria-live="polite">Carregando movimentações…</p>
-          ) : movementsError ? (
-            <div className={styles.historyMessage} role="alert">
-              <p>{movementsError}</p>
-              <button type="button" className={styles.secondaryButton} onClick={loadMovements}>Tentar novamente</button>
-            </div>
-          ) : movements.length ? (
-            <ol className={styles.movementList}>
-              {movements.map((movement) => {
-                const isDebit = movement.type === 'DEBIT';
-                return (
+          <div className={styles.historyTabs} role="group" aria-label="Tipo de histórico">
+            <button
+              type="button"
+              className={historyView === 'expenses' ? styles.historyTabActive : styles.historyTab}
+              aria-pressed={historyView === 'expenses'}
+              onClick={() => setHistoryView('expenses')}
+            >
+              Gastos
+            </button>
+            <button
+              type="button"
+              className={historyView === 'received' ? styles.historyTabActive : styles.historyTab}
+              aria-pressed={historyView === 'received'}
+              onClick={() => setHistoryView('received')}
+            >
+              Recebidos
+            </button>
+          </div>
+          {historyView === 'received' ? (
+            movementsLoading ? (
+              <p className={styles.historyMessage} aria-live="polite">Carregando recebimentos…</p>
+            ) : movementsError ? (
+              <div className={styles.historyMessage} role="alert">
+                <p>{movementsError}</p>
+                <button type="button" className={styles.secondaryButton} onClick={loadMovements}>Tentar novamente</button>
+              </div>
+            ) : receivedMovements.length ? (
+              <ol className={styles.movementList}>
+                {receivedMovements.map((movement) => (
                   <li className={styles.movement} key={movement.id}>
                     <div className={styles.movementDetails}>
-                      <strong>{isDebit ? 'Débito' : 'Crédito'}</strong>
+                      <strong>Gold recebido</strong>
                       <span>{movement.description}</span>
                       <time dateTime={movement.createdAt}>{formatMovementDate(movement.createdAt)}</time>
                     </div>
-                    <strong className={isDebit ? styles.debitAmount : styles.creditAmount}>
-                      {isDebit ? '-' : '+'}{formatGold(movement.amount)} Gold
-                    </strong>
+                    <strong className={styles.creditAmount}>+{formatGold(movement.amount)} Gold</strong>
                   </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className={styles.historyMessage}>Nenhuma movimentação registrada ainda.</p>
-          )}
-
-          <div className={styles.historyHeading} style={{ marginTop: 32 }}>
-            <div>
-              <h2>Histórico de compras</h2>
-              <p>Recompensas resgatadas na loja.</p>
-            </div>
-            <button type="button" className={styles.secondaryButton} onClick={loadPurchases} disabled={purchasesLoading}>
-              {purchasesLoading ? 'Atualizando…' : 'Atualizar'}
-            </button>
-          </div>
-          {purchasesLoading ? (
-            <p className={styles.historyMessage}>Carregando compras…</p>
-          ) : purchasesError ? (
-            <div className={styles.historyMessage} role="alert">
-              <p>{purchasesError}</p>
-              <button type="button" className={styles.secondaryButton} onClick={loadPurchases}>Tentar novamente</button>
-            </div>
-          ) : purchases.length ? (
-            <ol className={styles.movementList}>
-              {purchases.map((purchase) => (
-                <li className={styles.movement} key={purchase.id}>
-                  <div className={styles.movementDetails}>
-                    <strong>{purchase.rewardName}</strong>
-                    <span>Resgate #{purchase.id}</span>
-                    <time dateTime={purchase.createdAt}>{formatMovementDate(purchase.createdAt)}</time>
-                  </div>
-                  <strong className={styles.debitAmount}>-{formatGold(purchase.pricePaid)} Gold</strong>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className={styles.historyMessage}>Nenhuma compra registrada ainda.</p>
-          )}
+                ))}
+                </ol>
+              ) : (
+                <p className={styles.historyMessage}>Nenhum recebimento de Gold registrado.</p>
+              )
+            ) : purchasesLoading ? (
+              <p className={styles.historyMessage} aria-live="polite">Carregando gastos…</p>
+            ) : purchasesError ? (
+              <div className={styles.historyMessage} role="alert">
+                <p>{purchasesError}</p>
+                <button type="button" className={styles.secondaryButton} onClick={loadPurchases}>Tentar novamente</button>
+              </div>
+            ) : purchases.length ? (
+              <ol className={styles.movementList}>
+                {purchases.map((purchase) => (
+                  <li className={styles.movement} key={purchase.id}>
+                    <div className={styles.movementDetails}>
+                      <strong>{purchase.rewardName}</strong>
+                      <span>Resgate #{purchase.id}</span>
+                      <time dateTime={purchase.createdAt}>{formatMovementDate(purchase.createdAt)}</time>
+                    </div>
+                    <strong className={styles.debitAmount}>-{formatGold(purchase.pricePaid)} Gold</strong>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className={styles.historyMessage}>Nenhum gasto registrado.</p>
+            )}
         </section>
       )}
 
