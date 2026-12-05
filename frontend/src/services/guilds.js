@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './http';
+import { apiDelete, apiGet, apiPost } from './http';
 import { initialsFromName } from './user';
 
 /** Tamanho da página de Explorar (o backend aceita no máximo 20). */
@@ -40,6 +40,7 @@ export function toGuildCard(guild) {
     name: guild.name,
     category: guild.categoryName ?? '',
     memberCount: guild.memberCount ?? 1,
+    isMember: guild.isMember ?? Boolean(guild.membership),
     createdAt: guild.createdAt,
   };
 }
@@ -68,7 +69,34 @@ export async function fetchCategories() {
  * 401 e 409 (nome em uso) — o erro lançado traz `status`, `code` e `fields`.
  * A descrição não é enviada: o backend ainda não aceita o campo.
  */
-export function createGuild({ name, categoryId }) {
-  // TODO(api): enviar `description` quando o backend aceitar o campo.
-  return apiPost('/api/v1/guilds', { name, categoryId });
+export function createGuild({ name, categoryId, description = '' }) {
+  return apiPost('/api/v1/guilds', { name, categoryId, description });
+}
+
+/** GET /api/v1/guilds/:id: detalhes públicos e publicações apenas para membros ativos. */
+export function getGuildDetails(guildId) {
+  return apiGet(`/api/v1/guilds/${encodeURIComponent(guildId)}`);
+}
+
+/** POST /api/v1/guilds/:id/members: ingressa na guilda usando a sessão atual. */
+export function joinGuild(guildId) {
+  return apiPost(`/api/v1/guilds/${encodeURIComponent(guildId)}/members`, {});
+}
+
+/** GET /api/v1/guilds/:id/members: lista os participantes ativos. */
+export async function getGuildMembers(guildId) {
+  const data = await apiGet(`/api/v1/guilds/${encodeURIComponent(guildId)}/members`);
+  return data.members;
+}
+
+/** POST /api/v1/guilds/:id/leave: sai e, para admin, transfere antes a administração. */
+export function leaveGuild(guildId, newAdminId) {
+  return apiPost(`/api/v1/guilds/${encodeURIComponent(guildId)}/leave`, {
+    ...(newAdminId ? { newAdminId } : {}),
+  });
+}
+
+/** DELETE /api/v1/guilds/:id: encerra a guilda (somente para admin). */
+export function deleteGuild(guildId) {
+  return apiDelete(`/api/v1/guilds/${encodeURIComponent(guildId)}`);
 }

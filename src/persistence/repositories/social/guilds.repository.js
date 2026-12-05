@@ -79,6 +79,7 @@ const toAvailableGuild = (row) => ({
   categoryId: Number(row.category_id),
   categoryName: row.category_name,
   memberCount: Number(row.member_count),
+  isMember: row.is_member,
   createdAt: row.created_at,
 });
 
@@ -91,10 +92,14 @@ const toAvailableGuild = (row) => ({
  * Ordena por `created_at DESC, id DESC` (mais recentes primeiro, estável) — mesmo par do
  * índice parcial da migration, percorrido de trás para frente.
  */
-export async function findAvailableGuilds({ search, limit, offset }, db = getPool()) {
+export async function findAvailableGuilds({ search, limit, offset, userId }, db = getPool()) {
   const rows = await db.unsafe(
     `SELECT g.id, g.name, g.category_id, c.name AS category_name, g.created_at,
-            COUNT(m.user_id)::int AS member_count
+            COUNT(m.user_id)::int AS member_count,
+            EXISTS (
+              SELECT 1 FROM guild_memberships me
+               WHERE me.guild_id = g.id AND me.user_id = $4 AND me.status = 'ATIVO'
+            ) AS is_member
      FROM guilds g
      JOIN categories c ON c.id = g.category_id
      LEFT JOIN guild_memberships m ON m.guild_id = g.id AND m.status = 'ATIVO'
@@ -103,7 +108,7 @@ export async function findAvailableGuilds({ search, limit, offset }, db = getPoo
      GROUP BY g.id, c.name
      ORDER BY g.created_at DESC, g.id DESC
      LIMIT $2 OFFSET $3`,
-    [search ?? null, limit + 1, offset],
+    [search ?? null, limit + 1, offset, userId],
   );
   const hasMore = rows.length > limit;
   return { guilds: rows.slice(0, limit).map(toAvailableGuild), hasMore };
@@ -335,6 +340,22 @@ export async function listOtherMembers(guildId, userId, db = getPool()) {
     [guildId, userId],
   );
   return rows.map((row) => ({ userId: Number(row.user_id), role: row.role }));
+}
+
+/** Todos os membros ATIVOS da guilda, ordenados pela entrada. */
+export async function listActiveMembers(guildId, db = getPool()) {
+  const rows = await db.unsafe(
+    `SELECT user_id, role, joined_at
+       FROM guild_memberships
+      WHERE guild_id = $1 AND status = 'ATIVO'
+      ORDER BY joined_at ASC, user_id ASC`,
+    [guildId],
+  );
+  return rows.map((row) => ({
+    userId: Number(row.user_id),
+    role: row.role,
+    joinedAt: row.joined_at,
+  }));
 }
 
 /** Remove o vínculo (DELETE). Devolve true se havia vínculo. */

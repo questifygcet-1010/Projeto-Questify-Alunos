@@ -88,6 +88,12 @@ exports.guilds = (req, res) => {
   if ((req.query?.rota ?? new URL(req.url || '/', 'http://localhost').searchParams.get('rota')) === 'guild') {
     return exports.guildById(req, res);
   }
+  if ((req.query?.rota ?? new URL(req.url || '/', 'http://localhost').searchParams.get('rota')) === 'join') {
+    return exports.guildMembership(req, res);
+  }
+  if ((req.query?.rota ?? new URL(req.url || '/', 'http://localhost').searchParams.get('rota')) === 'leave') {
+    return exports.guildLeave(req, res);
+  }
   return run(res, async (route) => {
     if (req.method === 'GET') {
       return route.list({ method: req.method, headers: req.headers, query: parseQuery(req) });
@@ -115,4 +121,26 @@ exports.guildById = (req, res, id) =>
       return route.details({ method: req.method, headers: req.headers, params: { id: guildId } });
     }
     return route.remove({ method: req.method, headers: req.headers, params: { id: guildId } });
+  });
+
+/** POST /api/v1/guilds/{id}/members (id via local route or Vercel rewrite). */
+exports.guildMembership = (req, res, id) =>
+  run(res, (route) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const guildId = id ?? req.query?.id ?? url.searchParams.get('id');
+    const handle = req.method === 'GET' ? route.members : route.join;
+    return handle({ method: req.method, headers: req.headers, params: { id: guildId } });
+  });
+
+/** POST /api/v1/guilds/{id}/leave (id via local route or Vercel rewrite). */
+exports.guildLeave = (req, res, id) =>
+  run(res, async (route) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const guildId = id ?? req.query?.id ?? url.searchParams.get('id');
+    return route.leave({
+      method: req.method,
+      headers: req.headers,
+      params: { id: guildId },
+      ...(await readBody(req)),
+    });
   });
