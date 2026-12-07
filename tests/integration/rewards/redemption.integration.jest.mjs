@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, test, expect, afterAll } from '@jest/globals';
+
 import { getPool } from '../../../src/persistence/postgres/pool.js';
 import { withTransaction } from '../../../src/persistence/postgres/transaction.js';
 import { goldLedgerRepository } from '../../../src/persistence/repositories/rewards/gold-ledger.repository.js';
@@ -97,12 +97,10 @@ async function createFixture({ price = 100, weeklyLimit = null, userCount = 1, b
   };
 }
 
-test('resgate transacional no PostgreSQL', {
-  skip: !databaseUrl && 'Configure REWARDS_TEST_DATABASE_URL após aplicar as migrations do Squad 4.',
-}, async (t) => {
-  t.after(async () => getPool().end());
+(databaseUrl ? describe : describe.skip)('resgate transacional no PostgreSQL', () => {
+  afterAll(async () => getPool().end());
 
-  await t.test('debita preço atual e grava preço e data', async () => {
+  test('debita preço atual e grava preço e data', async () => {
     const fixture = await createFixture({ price: 125 });
     try {
       const result = await fixture.service.redeemReward(
@@ -112,16 +110,16 @@ test('resgate transacional no PostgreSQL', {
       );
       const [state] = await fixture.readState();
 
-      assert.equal(result.pricePaid, 125);
-      assert.ok(result.createdAt instanceof Date);
-      assert.equal(state.balance, 375);
-      assert.equal(state.redemptionCount, 1);
+      expect(result.pricePaid).toBe(125);
+      expect(result.createdAt).toBeInstanceOf(Date);
+      expect(state.balance).toBe(375);
+      expect(state.redemptionCount).toBe(1);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  await t.test('reverte histórico se falhar ao gravar o débito', async () => {
+  test('reverte histórico se falhar ao gravar o débito', async () => {
     const fixture = await createFixture();
     const initial = await fixture.readState();
     const failingService = createRedemptionService({
@@ -138,21 +136,18 @@ test('resgate transacional no PostgreSQL', {
     });
 
     try {
-      await assert.rejects(
-        failingService.redeemReward(
+      await expect(failingService.redeemReward(
           fixture.users[0].id,
           fixture.reward.id,
           `rollback-${randomUUID()}`,
-        ),
-        /Falha simulada/,
-      );
-      assert.deepEqual(await fixture.readState(), initial);
+        )).rejects.toThrow(/Falha simulada/);
+      expect(await fixture.readState()).toEqual(initial);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  await t.test('resgates concorrentes do mesmo aluno respeitam o limite semanal', async () => {
+  test('resgates concorrentes do mesmo aluno respeitam o limite semanal', async () => {
     const fixture = await createFixture({ weeklyLimit: 1 });
     try {
       const userId = fixture.users[0].id;
@@ -164,19 +159,19 @@ test('resgate transacional no PostgreSQL', {
       const successes = results.filter((result) => result.status === 'fulfilled');
       const failures = results.filter((result) => result.status === 'rejected');
 
-      assert.equal(successes.length, 1);
-      assert.equal(failures.length, 1);
-      assert.equal(failures[0].reason.code, 'WEEKLY_LIMIT_REACHED');
-      assert.equal(successes[0].value.weeklyUsed, 1);
-      assert.equal(successes[0].value.weeklyRemaining, 0);
-      assert.equal(state[0].balance, 400);
-      assert.equal(state[0].redemptionCount, 1);
+      expect(successes.length).toBe(1);
+      expect(failures.length).toBe(1);
+      expect(failures[0].reason.code).toBe('WEEKLY_LIMIT_REACHED');
+      expect(successes[0].value.weeklyUsed).toBe(1);
+      expect(successes[0].value.weeklyRemaining).toBe(0);
+      expect(state[0].balance).toBe(400);
+      expect(state[0].redemptionCount).toBe(1);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  await t.test('duas requisições com a mesma chave só debitam uma vez', async () => {
+  test('duas requisições com a mesma chave só debitam uma vez', async () => {
     const fixture = await createFixture({ weeklyLimit: 2 });
     try {
       const userId = fixture.users[0].id;
@@ -187,24 +182,21 @@ test('resgate transacional no PostgreSQL', {
       ]);
       const [state] = await fixture.readState();
 
-      assert.equal(results.filter(({ idempotent }) => !idempotent).length, 1);
-      assert.equal(results.filter(({ idempotent }) => idempotent).length, 1);
-      assert.equal(state.balance, 400);
-      assert.equal(state.redemptionCount, 1);
+      expect(results.filter(({ idempotent }) => !idempotent)).toHaveLength(1);
+      expect(results.filter(({ idempotent }) => idempotent)).toHaveLength(1);
+      expect(state.balance).toBe(400);
+      expect(state.redemptionCount).toBe(1);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  await t.test('revalida recompensa desativada e saldo após validação inicial', async () => {
+  test('revalida recompensa desativada e saldo após validação inicial', async () => {
     const fixture = await createFixture();
     const userId = fixture.users[0].id;
     try {
       await getPool().unsafe('UPDATE public.rewards SET ativa = FALSE WHERE id = $1', [fixture.reward.id]);
-      await assert.rejects(
-        fixture.service.redeemReward(userId, fixture.reward.id, `inactive-${randomUUID()}`),
-        { code: 'REWARD_UNAVAILABLE' },
-      );
+      await expect(fixture.service.redeemReward(userId, fixture.reward.id, `inactive-${randomUUID()}`)).rejects.toMatchObject({ code: 'REWARD_UNAVAILABLE' });
 
       await getPool().unsafe('UPDATE public.rewards SET ativa = TRUE WHERE id = $1', [fixture.reward.id]);
       await getPool().unsafe(
@@ -213,17 +205,14 @@ test('resgate transacional no PostgreSQL', {
         [userId, `fixture-debit:${randomUUID()}`],
       );
       const before = await fixture.readState();
-      await assert.rejects(
-        fixture.service.redeemReward(userId, fixture.reward.id, `balance-${randomUUID()}`),
-        { code: 'INSUFFICIENT_GOLD' },
-      );
-      assert.deepEqual(await fixture.readState(), before);
+      await expect(fixture.service.redeemReward(userId, fixture.reward.id, `balance-${randomUUID()}`)).rejects.toMatchObject({ code: 'INSUFFICIENT_GOLD' });
+      expect(await fixture.readState()).toEqual(before);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  await t.test('resgate de semana anterior não consome o limite semanal atual', async () => {
+  test('resgate de semana anterior não consome o limite semanal atual', async () => {
     const fixture = await createFixture({ weeklyLimit: 1 });
     const userId = fixture.users[0].id;
     try {
@@ -239,13 +228,10 @@ test('resgate transacional no PostgreSQL', {
         fixture.reward.id,
         `current-week-${randomUUID()}`,
       );
-      assert.equal(result.weeklyUsed, 1);
-      assert.equal(result.weeklyRemaining, 0);
+      expect(result.weeklyUsed).toBe(1);
+      expect(result.weeklyRemaining).toBe(0);
 
-      await assert.rejects(
-        fixture.service.redeemReward(userId, fixture.reward.id, `blocked-${randomUUID()}`),
-        { code: 'WEEKLY_LIMIT_REACHED' },
-      );
+      await expect(fixture.service.redeemReward(userId, fixture.reward.id, `blocked-${randomUUID()}`)).rejects.toMatchObject({ code: 'WEEKLY_LIMIT_REACHED' });
     } finally {
       await fixture.cleanup();
     }

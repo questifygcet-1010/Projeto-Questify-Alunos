@@ -1,5 +1,5 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
+
 import { createRedemptionValidationRoute } from '../../src/presentation/http/redemption-validation-route.js';
 import { UnauthenticatedError } from '../../src/shared/errors.js';
 
@@ -19,9 +19,9 @@ test('POST autenticado encaminha validação e devolve aprovação sem efetivaç
 
   const result = await route.validate({ method: 'POST', headers: {}, rewardId: REWARD_ID });
 
-  assert.equal(result.status, 200);
-  assert.deepEqual(received, [12, REWARD_ID]);
-  assert.deepEqual(result.body, { approved: true, balance: 150 });
+  expect(result.status).toBe(200);
+  expect(received).toEqual([12, REWARD_ID]);
+  expect(result.body).toEqual({ approved: true, balance: 150 });
 });
 
 test('rejeita autenticação antes de invocar o serviço', async () => {
@@ -33,8 +33,8 @@ test('rejeita autenticação antes de invocar o serviço', async () => {
 
   const result = await route.validate({ method: 'POST', headers: {}, rewardId: REWARD_ID });
 
-  assert.equal(result.status, 401);
-  assert.equal(called, false);
+  expect(result.status).toBe(401);
+  expect(called).toBe(false);
 });
 
 test('rejeita origem não permitida sem invocar o serviço', async () => {
@@ -50,6 +50,6 @@ test('rejeita origem não permitida sem invocar o serviço', async () => {
     rewardId: REWARD_ID,
   });
 
-  assert.equal(result.status, 403);
-  assert.equal(called, false);
+  expect(result.status).toBe(403);
+  expect(called).toBe(false);
 });

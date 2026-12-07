@@ -1,5 +1,4 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
 import {
   QUEST_CREDIT_KEY_PREFIX,
   buildQuestCreditKey,
@@ -8,117 +7,119 @@ import {
 } from '../../../src/business/domain/rewards/quest-credit-key.js';
 
 test('normaliza data ISO com timezone', () => {
-  assert.equal(
+  expect(
     normalizeCompletionDate('2026-11-18T12:00:00Z'),
-    '2026-11-18T12:00:00.000Z',
-  );
+  ).toBe('2026-11-18T12:00:00.000Z');
 });
 
 test('converte offset de fuso para UTC', () => {
-  assert.equal(
+  expect(
     normalizeCompletionDate('2026-11-18T09:00:00-03:00'),
-    '2026-11-18T12:00:00.000Z',
-  );
+  ).toBe('2026-11-18T12:00:00.000Z');
 });
 
 test('trata data sem timezone como UTC', () => {
-  assert.equal(
+  expect(
     normalizeCompletionDate('2026-11-18 12:00:00'),
-    '2026-11-18T12:00:00.000Z',
-  );
-  assert.equal(
+  ).toBe('2026-11-18T12:00:00.000Z');
+
+  expect(
     normalizeCompletionDate('2026-11-18T12:00:00'),
-    '2026-11-18T12:00:00.000Z',
-  );
+  ).toBe('2026-11-18T12:00:00.000Z');
 });
 
 test('aceita data sem horário como início do dia UTC', () => {
-  assert.equal(
+  expect(
     normalizeCompletionDate('2026-11-18'),
-    '2026-11-18T00:00:00.000Z',
-  );
+  ).toBe('2026-11-18T00:00:00.000Z');
 });
 
 test('aceita Date e timestamp', () => {
-  assert.equal(
+  expect(
     normalizeCompletionDate(new Date('2026-11-18T12:00:00Z')),
-    '2026-11-18T12:00:00.000Z',
-  );
-  assert.equal(
+  ).toBe('2026-11-18T12:00:00.000Z');
+
+  expect(
     normalizeCompletionDate(Date.UTC(2026, 10, 18, 12, 0, 0)),
-    '2026-11-18T12:00:00.000Z',
-  );
+  ).toBe('2026-11-18T12:00:00.000Z');
 });
 
 test('rejeita data inválida', () => {
   for (const value of ['', '   ', 'not-a-date', '2026-13-01', null, undefined, NaN, {}, true]) {
-    assert.throws(
+    expect(
       () => normalizeCompletionDate(value),
-      { code: 'INVALID_COMPLETION_DATE' },
-    );
+    ).toThrow(expect.objectContaining({
+      code: 'INVALID_COMPLETION_DATE',
+    }));
   }
 });
 
 test('normaliza identificadores positivos', () => {
-  assert.equal(parsePositiveId(7), 7);
-  assert.equal(parsePositiveId('7'), 7);
-  assert.equal(parsePositiveId(' 7 '), 7);
-  assert.equal(parsePositiveId('0007'), 7);
+  expect(parsePositiveId(7)).toBe(7);
+  expect(parsePositiveId('7')).toBe(7);
+  expect(parsePositiveId(' 7 ')).toBe(7);
+  expect(parsePositiveId('0007')).toBe(7);
 });
 
 test('rejeita identificadores inválidos', () => {
   for (const value of [0, -1, 1.5, '1.5', '', 'abc', null, undefined, true, {}, '1234567890123456']) {
-    assert.equal(parsePositiveId(value), null);
+    expect(parsePositiveId(value)).toBeNull();
   }
 });
 
 test('monta a chave composta canônica', () => {
-  assert.equal(
+  expect(
     buildQuestCreditKey({
       userId: 7,
       questId: 42,
       completedAt: '2026-11-18T12:00:00Z',
     }),
-    `${QUEST_CREDIT_KEY_PREFIX}:7:42:2026-11-18T12:00:00.000Z`,
-  );
+  ).toBe(`${QUEST_CREDIT_KEY_PREFIX}:7:42:2026-11-18T12:00:00.000Z`);
 });
 
 test('aceita identificadores como string numérica', () => {
-  assert.equal(
+  expect(
     buildQuestCreditKey({
       userId: '7',
       questId: '42',
       completedAt: '2026-11-18 12:00:00',
     }),
-    `${QUEST_CREDIT_KEY_PREFIX}:7:42:2026-11-18T12:00:00.000Z`,
-  );
+  ).toBe(`${QUEST_CREDIT_KEY_PREFIX}:7:42:2026-11-18T12:00:00.000Z`);
 });
 
 test('a chave é determinística e muda com data ou quest', () => {
   const input = { userId: 7, questId: 42, completedAt: '2026-11-18T12:00:00Z' };
   const first = buildQuestCreditKey(input);
 
-  assert.equal(buildQuestCreditKey(input), first);
-  assert.notEqual(
+  expect(buildQuestCreditKey(input)).toBe(first);
+
+  expect(
     buildQuestCreditKey({ ...input, completedAt: '2026-11-19T12:00:00Z' }),
-    first,
-  );
-  assert.notEqual(buildQuestCreditKey({ ...input, questId: 43 }), first);
+  ).not.toBe(first);
+
+  expect(
+    buildQuestCreditKey({ ...input, questId: 43 }),
+  ).not.toBe(first);
 });
 
 test('rejeita usuário, quest ou data inválidos', () => {
-  assert.throws(
+  expect(
     () => buildQuestCreditKey({ userId: 0, questId: 42, completedAt: '2026-11-18T12:00:00Z' }),
-    { code: 'INVALID_USER_ID' },
-  );
-  assert.throws(
+  ).toThrow(expect.objectContaining({ code: 'INVALID_USER_ID' }));
+
+  expect(
     () => buildQuestCreditKey({ userId: 7, questId: 0, completedAt: '2026-11-18T12:00:00Z' }),
-    { code: 'INVALID_QUEST_ID' },
-  );
-  assert.throws(
+  ).toThrow(expect.objectContaining({ code: 'INVALID_QUEST_ID' }));
+
+  expect(
     () => buildQuestCreditKey({ userId: 7, questId: 42, completedAt: 'invalid' }),
-    { code: 'INVALID_COMPLETION_DATE' },
-  );
-  assert.throws(() => buildQuestCreditKey(), { code: 'INVALID_USER_ID' });
-  assert.throws(() => buildQuestCreditKey(null), { code: 'INVALID_USER_ID' });
+  ).toThrow(expect.objectContaining({ code: 'INVALID_COMPLETION_DATE' }));
+
+  expect(
+    () => buildQuestCreditKey(),
+  ).toThrow(expect.objectContaining({ code: 'INVALID_USER_ID' }));
+
+  expect(
+    () => buildQuestCreditKey(null),
+  ).toThrow(expect.objectContaining({ code: 'INVALID_USER_ID' }));
 });

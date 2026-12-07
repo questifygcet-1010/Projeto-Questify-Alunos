@@ -34,11 +34,12 @@
     "seed:demo-user:docker": "node scripts/seed-demo-user.js",
     "seed:demo-user": "node --env-file-if-exists=.env.local scripts/seed-demo-user.js",
     "setup:local": "node scripts/setup-local.js",
-    "test": "node --test",
+    "test": "npm run test:node && npm run test:jest -- --runInBand",
     "build": "next build frontend",
     "vercel-build": "npm run build && node --check api/health.js && node --check api/auth.js && node --check api/_lib/auth-handler.js && node --check api/_lib/guilds-http.js && node --check api/v1/guilds.js && node --check api/v1/guild-categories.js && node --check api/_lib/quests-http.js && node --check api/v1/quests.js && node --check api/_lib/redemption-validation.http.js && node --check api/_lib/redemption.http.js && node --check \"api/v1/rewards/[id]/[action].js\" && node --check src/serverless/rewards/reward-validation.handler.js && node --check src/serverless/rewards/reward-redemption.handler.js",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:node": "node --test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

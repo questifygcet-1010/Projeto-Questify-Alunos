@@ -1,5 +1,5 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
+
 import { createRewardsCatalogRoute } from '../../src/presentation/http/rewards-catalog-route.js';
 
 test('GET retorna o catálogo de recompensas', async () => {
@@ -8,8 +8,8 @@ test('GET retorna o catálogo de recompensas', async () => {
 
   const result = await route.list({ method: 'GET' });
 
-  assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { rewards });
+  expect(result.status).toBe(200);
+  expect(result.body).toEqual({ rewards });
 });
 
 test('métodos diferentes de GET não consultam o catálogo', async () => {
@@ -19,6 +19,6 @@ test('métodos diferentes de GET não consultam o catálogo', async () => {
 
   const result = await route.list({ method: 'POST' });
 
-  assert.equal(result.status, 405);
-  assert.equal(result.headers.Allow, 'GET');
+  expect(result.status).toBe(405);
+  expect(result.headers.Allow).toBe('GET');
 });

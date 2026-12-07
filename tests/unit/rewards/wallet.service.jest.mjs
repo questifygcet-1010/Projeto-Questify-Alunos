@@ -1,6 +1,6 @@
 
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
+
 import { createWalletService } from '../../../src/business/application/rewards/wallet.service.js';
 
 test('retorna o saldo calculado pelo repositório', async () => {
@@ -12,7 +12,7 @@ test('retorna o saldo calculado pelo repositório', async () => {
     },
   });
 
-  assert.deepEqual(await service.getBalance(7), {
+  expect(await service.getBalance(7)).toEqual({
     userId: 7,
     balance: 120,
   });
@@ -24,14 +24,14 @@ test('lista movimentações do próprio usuário', async () => {
   const service = createWalletService({
     repository: {
       async findByUserId(userId, limit) {
-        assert.equal(userId, 7);
-        assert.equal(limit, 20);
+        expect(userId).toBe(7);
+        expect(limit).toBe(20);
         return movements;
       },
     },
   });
 
-  assert.equal(await service.listMovements(7, 20), movements);
+  expect(await service.listMovements(7, 20)).toBe(movements);
 });
 
 test('não credita novamente um evento já processado', async () => {
@@ -61,9 +61,9 @@ test('não credita novamente um evento já processado', async () => {
     sourceEventId: 'quest-9',
   });
 
-  assert.equal(result.credited, false);
-  assert.equal(result.duplicated, true);
-  assert.equal(result.balance, 80);
+  expect(result.credited).toBe(false);
+  expect(result.duplicated).toBe(true);
+  expect(result.balance).toBe(80);
 });
 
 test('credita Gold por atividade concluída com sucesso', async () => {
@@ -87,24 +87,24 @@ test('credita Gold por atividade concluída com sucesso', async () => {
 
     repository: {
       async findBySourceEventId(sourceEventId, receivedTx) {
-        assert.equal(sourceEventId, 'quest-10');
-        assert.equal(receivedTx, tx);
+        expect(sourceEventId).toBe('quest-10');
+        expect(receivedTx).toBe(tx);
         return null;
       },
 
       async createCredit(data, receivedTx) {
-        assert.equal(data.userId, 7);
-        assert.equal(data.amount, 50);
-        assert.equal(data.sourceEventId, 'quest-10');
-        assert.equal(receivedTx, tx);
+        expect(data.userId).toBe(7);
+        expect(data.amount).toBe(50);
+        expect(data.sourceEventId).toBe('quest-10');
+        expect(receivedTx).toBe(tx);
 
         creditCount++;
         return movement;
       },
 
       async findBalanceByUserId(userId, receivedTx) {
-        assert.equal(userId, 7);
-        assert.equal(receivedTx, tx);
+        expect(userId).toBe(7);
+        expect(receivedTx).toBe(tx);
         return 150;
       },
     },
@@ -116,26 +116,23 @@ test('credita Gold por atividade concluída com sucesso', async () => {
     sourceEventId: 'quest-10',
   });
 
-  assert.equal(result.credited, true);
-  assert.equal(result.duplicated, false);
-  assert.equal(result.balance, 150);
-  assert.equal(result.movement, movement);
+  expect(result.credited).toBe(true);
+  expect(result.duplicated).toBe(false);
+  expect(result.balance).toBe(150);
+  expect(result.movement).toBe(movement);
 
-  assert.equal(transactionCount, 1);
-  assert.equal(creditCount, 1);
+  expect(transactionCount).toBe(1);
+  expect(creditCount).toBe(1);
 });
 
 test('rejeita quantidade de Gold inválida', async () => {
   const service = createWalletService();
 
-  await assert.rejects(
-    () => service.creditForActivity({
+  await expect(service.creditForActivity({
       userId: 7,
       amount: -1,
       sourceEventId: 'quest-9',
-    }),
-    { code: 'VALIDATION_ERROR' },
-  );
+    })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 });
 
 // Testes do crédito de Gold por conclusão de Quest
@@ -157,22 +154,22 @@ test('credita Gold usando a transação recebida', async () => {
     },
     repository: {
       async findBySourceEventId(sourceEventId, receivedTx) {
-        assert.equal(sourceEventId, 'conclusion-15');
+        expect(sourceEventId).toBe('conclusion-15');
         receivedTransactions.push(receivedTx);
         return null;
       },
 
       async createCredit(data, receivedTx) {
-        assert.equal(data.userId, 7);
-        assert.equal(data.amount, 50);
-        assert.equal(data.sourceEventId, 'conclusion-15');
+        expect(data.userId).toBe(7);
+        expect(data.amount).toBe(50);
+        expect(data.sourceEventId).toBe('conclusion-15');
 
         receivedTransactions.push(receivedTx);
         return movement;
       },
 
       async findBalanceByUserId(userId, receivedTx) {
-        assert.equal(userId, 7);
+        expect(userId).toBe(7);
         receivedTransactions.push(receivedTx);
         return 150;
       },
@@ -186,26 +183,23 @@ test('credita Gold usando a transação recebida', async () => {
     tx,
   });
 
-  assert.equal(result.credited, true);
-  assert.equal(result.duplicated, false);
-  assert.equal(result.balance, 150);
-  assert.equal(result.movement, movement);
+  expect(result.credited).toBe(true);
+  expect(result.duplicated).toBe(false);
+  expect(result.balance).toBe(150);
+  expect(result.movement).toBe(movement);
 
-  assert.equal(receivedTransactions.length, 3);
-  assert.ok(receivedTransactions.every((receivedTx) => receivedTx === tx));
+  expect(receivedTransactions.length).toBe(3);
+  expect(receivedTransactions.every((receivedTx) => receivedTx === tx)).toBe(true);
 });
 
 test('rejeita crédito de Quest sem transação', async () => {
   const service = createWalletService();
 
-  await assert.rejects(
-    () => service.creditGoldForQuest({
+  await expect(service.creditGoldForQuest({
       userId: 7,
       amount: 50,
       conclusionId: 'conclusion-15',
-    }),
-    { code: 'TRANSACTION_REQUIRED' },
-  );
+    })).rejects.toMatchObject({ code: 'TRANSACTION_REQUIRED' });
 });
 
 test('não credita novamente uma conclusão já processada', async () => {
@@ -224,8 +218,8 @@ test('não credita novamente uma conclusão já processada', async () => {
   const service = createWalletService({
     repository: {
       async findBySourceEventId(sourceEventId, receivedTx) {
-        assert.equal(sourceEventId, 'conclusion-15');
-        assert.equal(receivedTx, tx);
+        expect(sourceEventId).toBe('conclusion-15');
+        expect(receivedTx).toBe(tx);
         return movement;
       },
 
@@ -234,8 +228,8 @@ test('não credita novamente uma conclusão já processada', async () => {
       },
 
       async findBalanceByUserId(userId, receivedTx) {
-        assert.equal(userId, 7);
-        assert.equal(receivedTx, tx);
+        expect(userId).toBe(7);
+        expect(receivedTx).toBe(tx);
         return 150;
       },
     },
@@ -248,10 +242,10 @@ test('não credita novamente uma conclusão já processada', async () => {
     tx,
   });
 
-  assert.equal(result.credited, false);
-  assert.equal(result.duplicated, true);
-  assert.equal(result.balance, 150);
-  assert.equal(createCreditCalled, false);
+  expect(result.credited).toBe(false);
+  expect(result.duplicated).toBe(true);
+  expect(result.balance).toBe(150);
+  expect(createCreditCalled).toBe(false);
 });
 
 test('rejeita conclusão já processada com informações diferentes', async () => {
@@ -272,15 +266,12 @@ test('rejeita conclusão já processada com informações diferentes', async () 
     },
   });
 
-  await assert.rejects(
-    () => service.creditGoldForQuest({
+  await expect(service.creditGoldForQuest({
       userId: 7,
       amount: 50,
       conclusionId: 'conclusion-15',
       tx,
-    }),
-    { code: 'IDEMPOTENCY_CONFLICT' },
-  );
+    })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
 });
 
 test('rejeita conclusão já creditada para outro usuário', async () => {
@@ -302,15 +293,12 @@ test('rejeita conclusão já creditada para outro usuário', async () => {
     },
   });
 
-  await assert.rejects(
-    () => service.creditGoldForQuest({
+  await expect(service.creditGoldForQuest({
       userId: 8,
       amount: 50,
       conclusionId: 'conclusion-15',
       tx,
-    }),
-    { code: 'IDEMPOTENCY_CONFLICT' },
-  );
+    })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
 });
 
 test('reconhece evento duplicado após conflito na inserção', async () => {
@@ -329,8 +317,8 @@ test('reconhece evento duplicado após conflito na inserção', async () => {
   const service = createWalletService({
     repository: {
       async findBySourceEventId(sourceEventId, receivedTx) {
-        assert.equal(sourceEventId, 'conclusion-15');
-        assert.equal(receivedTx, tx);
+        expect(sourceEventId).toBe('conclusion-15');
+        expect(receivedTx).toBe(tx);
 
         searchCount++;
 
@@ -338,16 +326,16 @@ test('reconhece evento duplicado após conflito na inserção', async () => {
       },
 
       async createCredit(data, receivedTx) {
-        assert.equal(data.userId, 7);
-        assert.equal(data.amount, 50);
-        assert.equal(receivedTx, tx);
+        expect(data.userId).toBe(7);
+        expect(data.amount).toBe(50);
+        expect(receivedTx).toBe(tx);
 
         return null;
       },
 
       async findBalanceByUserId(userId, receivedTx) {
-        assert.equal(userId, 7);
-        assert.equal(receivedTx, tx);
+        expect(userId).toBe(7);
+        expect(receivedTx).toBe(tx);
 
         return 150;
       },
@@ -361,11 +349,11 @@ test('reconhece evento duplicado após conflito na inserção', async () => {
     tx,
   });
 
-  assert.equal(result.credited, false);
-  assert.equal(result.duplicated, true);
-  assert.equal(result.balance, 150);
-  assert.equal(result.movement, movement);
-  assert.equal(searchCount, 2);
+  expect(result.credited).toBe(false);
+  expect(result.duplicated).toBe(true);
+  expect(result.balance).toBe(150);
+  expect(result.movement).toBe(movement);
+  expect(searchCount).toBe(2);
 });
 
 test('rejeita identificadores de usuário inválidos', async () => {
@@ -382,10 +370,7 @@ test('rejeita identificadores de usuário inválidos', async () => {
   ];
 
   for (const userId of invalidUserIds) {
-    await assert.rejects(
-      () => service.getBalance(userId),
-      { code: 'VALIDATION_ERROR' },
-    );
+    await expect(service.getBalance(userId)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   }
 });
 
@@ -395,10 +380,7 @@ test('rejeita limites inválidos no histórico de Gold', async () => {
   const invalidLimits = [0, -1, 101, 1.5, NaN, null, '20'];
 
   for (const limit of invalidLimits) {
-    await assert.rejects(
-      () => service.listMovements(7, limit),
-      { code: 'VALIDATION_ERROR' },
-    );
+    await expect(service.listMovements(7, limit)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   }
 });
 
@@ -420,14 +402,11 @@ test('rejeita débito existente como crédito duplicado', async () => {
     },
   });
 
-  await assert.rejects(
-    () => service.creditForActivity({
+  await expect(service.creditForActivity({
       userId: 7,
       amount: 50,
       sourceEventId: 'evento-123',
-    }),
-    { code: 'IDEMPOTENCY_CONFLICT' },
-  );
+    })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
 });
 
 test('rejeita débito encontrado após conflito na inserção de crédito', async () => {
@@ -454,15 +433,12 @@ test('rejeita débito encontrado após conflito na inserção de crédito', asyn
     },
   });
 
-  await assert.rejects(
-    () => service.creditGoldForQuest({
+  await expect(service.creditGoldForQuest({
       userId: 7,
       amount: 50,
       conclusionId: 'conclusion-debit-conflict',
       tx,
-    }),
-    { code: 'IDEMPOTENCY_CONFLICT' },
-  );
+    })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
 
-  assert.equal(searchCount, 2);
+  expect(searchCount).toBe(2);
 });

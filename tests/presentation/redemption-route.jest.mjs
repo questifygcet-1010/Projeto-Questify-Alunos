@@ -1,5 +1,5 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
+
 import { createRedemptionRoute } from '../../src/presentation/http/redemption-route.js';
 import { UnauthenticatedError } from '../../src/shared/errors.js';
 
@@ -23,8 +23,8 @@ test('POST autenticado efetiva resgate usando Idempotency-Key', async () => {
     rewardId: REWARD_ID,
   });
 
-  assert.equal(result.status, 201);
-  assert.deepEqual(received, [12, REWARD_ID, 'request-key-0001']);
+  expect(result.status).toBe(201);
+  expect(received).toEqual([12, REWARD_ID, 'request-key-0001']);
 });
 
 test('retentativa idempotente retorna o resgate anterior sem nova criação', async () => {
@@ -39,7 +39,7 @@ test('retentativa idempotente retorna o resgate anterior sem nova criação', as
     rewardId: REWARD_ID,
   });
 
-  assert.equal(result.status, 200);
+  expect(result.status).toBe(200);
 });
 
 test('retorna 401 antes de chamar o serviço para usuário não autenticado', async () => {
@@ -51,8 +51,8 @@ test('retorna 401 antes de chamar o serviço para usuário não autenticado', as
 
   const result = await route.redeem({ method: 'POST', headers: {}, rewardId: REWARD_ID });
 
-  assert.equal(result.status, 401);
-  assert.equal(called, false);
+  expect(result.status).toBe(401);
+  expect(called).toBe(false);
 });
 
 test('rejeita método diferente de POST', async () => {
@@ -60,6 +60,6 @@ test('rejeita método diferente de POST', async () => {
 
   const result = await route.redeem({ method: 'GET', headers: {}, rewardId: REWARD_ID });
 
-  assert.equal(result.status, 405);
-  assert.equal(result.headers.Allow, 'POST');
+  expect(result.status).toBe(405);
+  expect(result.headers.Allow).toBe('POST');
 });
