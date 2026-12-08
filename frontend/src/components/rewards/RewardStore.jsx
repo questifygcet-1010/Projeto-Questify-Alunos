@@ -85,7 +85,7 @@ function RewardCard({ reward, balance, balanceReady, busy, weekly, weeklyLoading
   const insufficient = balance !== null && balance < reward.custoGold;
   const weeklyLimit = weekly?.weeklyLimit ?? reward.limiteSemanal;
   const hasWeeklyLimit = weeklyLimit !== null && weeklyLimit !== undefined;
-  const showWeeklyCounter = hasWeeklyLimit && reward.categoria !== 'DESCANSO';
+  const showWeeklyCounter = hasWeeklyLimit;
   const limitReached = hasWeeklyLimit && weekly?.weeklyRemaining === 0;
   const disabled = insufficient || !balanceReady || busy || limitReached;
   const buttonLabel = !balanceReady
