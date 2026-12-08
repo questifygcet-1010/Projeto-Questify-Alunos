@@ -138,6 +138,10 @@ export function apiPost(path, payload, { authenticated = true } = {}) {
   return apiRequest(path, { method: 'POST', payload, authenticated });
 }
 
+export function apiPatch(path, payload, { authenticated = true } = {}) {
+  return apiRequest(path, { method: 'PATCH', payload, authenticated });
+}
+
 export function apiDelete(path, { payload, headers = {}, authenticated = true } = {}) {
   return apiRequest(path, { method: 'DELETE', payload, headers, authenticated });
 }

@@ -44,3 +44,4 @@ export async function logoutSession() {
 }
 
 export { clearAccessToken };
+export const clearSession = clearAccessToken;
