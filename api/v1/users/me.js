@@ -1,7 +1,7 @@
 'use strict';
 
-const { createHash } = require('node:crypto');
 const getDatabase = require('../../_lib/db');
+const { extractBearerToken, verifyAccessToken } = require('../../_lib/access-token.cjs');
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -16,18 +16,16 @@ module.exports = async function currentUser(req, res) {
     res.setHeader('Allow', 'GET');
     return json(res, 405, { message: 'Método não permitido.' });
   }
-  const raw = req.headers?.authorization ?? req.headers?.Authorization;
-  const match = typeof raw === 'string' && /^Bearer\s+([A-Za-z0-9_-]{20,200})$/i.exec(raw.trim());
-  if (!match) return json(res, 401, { message: 'Autenticação necessária.' });
+  const token = extractBearerToken(req.headers);
+  const claims = token ? verifyAccessToken(token) : null;
+  if (!claims) return json(res, 401, { message: 'Autenticação necessária.' });
 
   try {
     const sql = getDatabase();
-    const tokenHash = createHash('sha256').update(match[1]).digest('hex');
     const rows = await sql`
       SELECT users.id, users.name, users.email, users.created_at, users.role
-      FROM sessions
-      JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ${tokenHash} AND sessions.expires_at > ${Math.floor(Date.now() / 1000)}
+      FROM public.users AS users
+      WHERE users.id = ${claims.sub}
       LIMIT 1
     `;
     if (!rows[0]) return json(res, 401, { message: 'Sessão inválida ou expirada.' });

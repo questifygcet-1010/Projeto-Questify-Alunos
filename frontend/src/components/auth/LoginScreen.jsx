@@ -1,8 +1,7 @@
 'use client';
 
 // Tela "Login" do Figma (frames 3:2 Desktop, 63:876 Tablet e 3:47 Mobile).
-// Mesmo comportamento do login anterior (services/auth.js): guarda os tokens e
-// faz uma navegação completa para a Início.
+// O access token fica em memória; após a navegação, a sessão é restaurada pelo cookie HttpOnly.
 import { useState } from 'react';
 import Link from 'next/link';
 import Button from '@/components/Button/Button';

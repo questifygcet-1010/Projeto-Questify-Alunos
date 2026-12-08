@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { clearSession } from '@/services/auth';
+import { logoutSession } from '@/services/auth';
 import { getCurrentUser, getProgress } from '@/services/user';
 
 const SessionContext = createContext(null);
@@ -12,6 +12,7 @@ export function SessionProvider({ children }) {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -29,12 +30,20 @@ export function SessionProvider({ children }) {
     };
   }, []);
 
-  const logout = useCallback(() => {
-    clearSession();
-    router.replace('/login');
+  const logout = useCallback(async () => {
+    setLogoutError('');
+    try {
+      await logoutSession();
+      router.replace('/login');
+    } catch (error) {
+      setLogoutError(error.message || 'Não foi possível encerrar a sessão. Tente novamente.');
+    }
   }, [router]);
 
-  const value = useMemo(() => ({ user, progress, logout }), [user, progress, logout]);
+  const value = useMemo(
+    () => ({ user, progress, logout, logoutError }),
+    [user, progress, logout, logoutError],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
