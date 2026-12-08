@@ -54,4 +54,6 @@ export async function completeQuest(id) {
     goldAwarded: resultado.goldAwarded,
     level: resultado.level,
   };
+  // totalXp + level: a Início e o menu da conta atualizam o XP na hora, sem recarregar a página.
+  return { id, status: 'completed', xpAwarded: resultado.xpAwarded, totalXp: resultado.totalXp, level: resultado.level };
 }
