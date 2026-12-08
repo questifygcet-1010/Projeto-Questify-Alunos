@@ -144,6 +144,13 @@ export function createQuestService({
     return repository.listActive(undefined, { userId: authenticatedUserId, categoryId });
   }
 
+  /** Todas as quests com conclusão registrada para o usuário autenticado. */
+  async function listCompletedQuests(userId) {
+    const authenticatedUserId = parsePositiveId(userId);
+    if (authenticatedUserId === null) throw new UnauthenticatedError();
+    return repository.listCompleted(undefined, { userId: authenticatedUserId });
+  }
+
   /**
    * Conclui a quest: tudo em uma transação (conclusão, XP, nível, Gold e atividade) — qualquer falha desfaz tudo.
    * A atualização condicional garante que só uma de duas conclusões simultâneas passe.
@@ -186,8 +193,14 @@ export function createQuestService({
         const level = resolveLevel(totalXp);
         if (level !== storedLevel) await progress.setLevel(tx, { userId: authenticatedUserId, level });
 
-        await integrations.creditGoldForQuest(
-          { conclusionId: completion.id, userId: authenticatedUserId, dificuldade: quest.difficulty, isGuilda: quest.isGuild },
+        const gold = await integrations.creditGoldForQuest(
+          {
+            conclusionId: completion.id,
+            userId: authenticatedUserId,
+            dificuldade: quest.difficulty,
+            isGuilda: quest.isGuild,
+            xpAwarded: quest.xp,
+          },
           tx,
         );
         await integrations.registrarAtividade({ userId: authenticatedUserId, conclusionId: completion.id }, tx);
@@ -197,6 +210,8 @@ export function createQuestService({
           completionId: completion.id,
           status: 'concluida',
           xpAwarded: quest.xp,
+          goldAwarded: gold?.amount ?? 0,
+          goldBalance: gold?.balance ?? null,
           totalXp,
           level,
         };
@@ -211,12 +226,13 @@ export function createQuestService({
     return repository.listCategories();
   }
 
-  return { createQuest, listQuests, completeQuest, assertAccess, listQuestCategories };
+  return { createQuest, listQuests, listCompletedQuests, completeQuest, assertAccess, listQuestCategories };
 }
 
 const defaultService = createQuestService();
 
 export const createQuest = defaultService.createQuest;
 export const listQuests = defaultService.listQuests;
+export const listCompletedQuests = defaultService.listCompletedQuests;
 export const completeQuest = defaultService.completeQuest;
 export const listQuestCategories = defaultService.listQuestCategories;

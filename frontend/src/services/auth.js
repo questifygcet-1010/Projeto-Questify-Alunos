@@ -27,8 +27,8 @@ export async function exchangeBetterAuthSession() {
 }
 
 /** POST /api/auth/register */
-export function register({ name, email, password }) {
-  return apiPost('/api/auth/register', { name, email, password }, { authenticated: false });
+export function register({ name, email, password, captchaToken }) {
+  return apiPost('/api/auth/register', { name, email, password, captchaToken }, { authenticated: false });
 }
 
 export async function logoutSession() {
