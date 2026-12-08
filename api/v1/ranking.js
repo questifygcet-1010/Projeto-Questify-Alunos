@@ -23,10 +23,20 @@ module.exports = async function ranking(req, res) {
     const sql = getDatabase();
     const rows = await sql`
       SELECT users.id, users.name,
-             COALESCE(user_progress.total_xp, 0) AS total_xp,
+             COALESCE(period_xp.total_xp, 0) AS total_xp,
              COALESCE(user_progress.current_level, 1) AS current_level
       FROM users
       LEFT JOIN user_progress ON user_progress.user_id = users.id
+      LEFT JOIN (
+        SELECT qc.user_id, SUM(qc.xp_awarded) AS total_xp
+        FROM quest_completions qc
+        WHERE qc.completed_at >= CASE ${periodo}
+          WHEN 'diario' THEN date_trunc('day', NOW())
+          WHEN 'semanal' THEN date_trunc('week', NOW())
+          ELSE date_trunc('month', NOW())
+        END
+        GROUP BY qc.user_id
+      ) period_xp ON period_xp.user_id = users.id
       ORDER BY total_xp DESC, users.name ASC, users.id ASC
     `;
     return json(res, 200, {

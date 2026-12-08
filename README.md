@@ -210,7 +210,7 @@ pela mesma função catch-all que Better Auth usa; após o callback do Google,
 existentes. Isso mantém o número de funções Serverless dentro do limite do plano
 Hobby.
 
-1. Copie `.env.example` para `.env` e preencha `BETTER_AUTH_SECRET` (segredo
+1. Copie `.env.example` para `.env.local` e preencha `BETTER_AUTH_SECRET` (segredo
    aleatório com pelo menos 32 caracteres), `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`,
    `GOOGLE_CLIENT_SECRET`, `SUPABASE_DB_URL` e `ACCESS_TOKEN_SECRET`. Gere este
    último com pelo menos 32 bytes aleatórios e não reutilize `BETTER_AUTH_SECRET`.
@@ -227,7 +227,7 @@ Hobby.
    Para desenvolvimento local, use
    `http://localhost:3000/api/auth/callback/google`.
 
-Arquivos `.env` são ignorados pelo Git. O `GOOGLE_CLIENT_SECRET` só deve existir
+Arquivos `.env` e `.env.local` são ignorados pelo Git. O `GOOGLE_CLIENT_SECRET` só deve existir
 em variáveis de ambiente do servidor, nunca em variáveis `NEXT_PUBLIC_*`.
 
 ### Tokens e sessão
@@ -268,6 +268,10 @@ Simulam a navegação de um usuário real no frontend Next.js (em ambiente Chrom
   - **Login:** Preenche credenciais em `/login`, verifica o redirecionamento para a página inicial (`/`) e confirma que o token não é persistido no `localStorage`.
   - **Validação de Cadastro:** Impede o envio do formulário em `/register` quando a senha não atende aos critérios de segurança exigidos.
   - **Criação de Conta:** Simula o cadastro válido em `/register`, exibe a mensagem de confirmação e verifica o redirecionamento automático para `/login`.
+- **`tests/e2e/guild-creation-e2e.spec.mjs`**:
+  - **Criação:** Simula categorias e criação pela API, verifica o token enviado, a normalização do nome e a confirmação com categoria e papel de administrador.
+  - **Validação:** Confirma que campos inválidos exibem erros e não enviam a requisição.
+  - **Conflito:** Confirma que um nome já utilizado exibe a mensagem de conflito sem fechar o formulário.
 
 **Pré-requisito (apenas na primeira execução na máquina):**
 ```bash

@@ -135,12 +135,17 @@ async function handleLogout(sql, request, response) {
   return response.end();
 }
 
-module.exports = function createAuthHandler(action) {
+module.exports = function createAuthHandler(
+  action,
+  { getDatabase = getDatabaseDefault, verifyRecaptcha = verifyRecaptchaDefault } = {},
+) {
   return async function handler(request, response) {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
       return json(response, 405, { message: 'Método não permitido.' });
     }
+
+    const { payload } = bodyResult;
 
     try {
       if (action === 'logout') {
@@ -209,3 +214,8 @@ module.exports = function createAuthHandler(action) {
     }
   };
 };
+
+// Usados também pela edição de perfil (api/v1/users/me.js) para trocar a senha.
+module.exports.passwordHash = passwordHash;
+module.exports.verifyPassword = verifyPassword;
+module.exports.isStrongPassword = isStrongPassword;
